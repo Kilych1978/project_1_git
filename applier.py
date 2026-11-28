@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import csv
+import copy
 import json
 import math
 
@@ -412,6 +413,138 @@ def repair_map_using_validation(
 # СОЗДАНИЕ РАВНОМЕРНОЙ APPLY MAP
 # ============================================================
 
+def _json_report_value(value):
+    """Use JSON null for an absent source event, never a fabricated zero."""
+    if isinstance(value, np.ndarray):
+        return [_json_report_value(item) for item in value.tolist()]
+    if isinstance(value, np.generic):
+        return _json_report_value(value.item())
+    if isinstance(value, dict):
+        return {key: _json_report_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_report_value(item) for item in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+def _exact_source_queries(plan, source_times):
+    from clock_plan import clock_map_reference_at, time_map_from_clock_plan
+    mapping = time_map_from_clock_plan(plan)
+    source = np.asarray(source_times, dtype=np.float64)
+    if source.ndim != 1 or not len(source) or not np.isfinite(source).all():
+        raise ValueError('Source event queries must be a finite one-dimensional array.')
+    reference = clock_map_reference_at(mapping, source, float(plan['reference_duration_sec']))
+    piece_index = np.full(len(source), -1, dtype=np.int64)
+    for index, piece in enumerate(mapping.pieces):
+        # SOURCE events are half open, as are frames written by the renderer.
+        inside = (source >= piece.target[0]) & (source < piece.target[-1])
+        piece_index[inside] = index
+    status = np.full(len(source), 'SOURCE_OMITTED', dtype=object)
+    status[piece_index >= 0] = 'SOURCE_CROPPED_AT_OUTPUT'
+    status[np.isfinite(reference)] = 'MAPPED_SOURCE_EVENT'
+    end = float(plan['source_duration_sec'])
+    status[source == end] = 'SOURCE_END_LIMIT'
+    status[(source < 0.) | (source > end)] = 'OUTSIDE_SOURCE_DOMAIN'
+    return mapping, source, reference, piece_index, status
+
+
+def source_map_report_coordinates(sync_map, *, source_times=None):
+    """Serialize exact SOURCE-event queries without connecting separate clocks.
+
+    Arrays are samples for inspection, not an interpolable replacement for
+    ``native_clock_plan.mapping``. Omitted/cropped events and the exclusive
+    source end retain null coordinates. No confidence is invented for a new
+    report grid; the actual evidence remains in its independent reports.
+    """
+    if 'native_clock_plan' not in sync_map:
+        return {name: [float(value) for value in sync_map[name]]
+                for name in ('target_time', 'reference_time', 'offset', 'confidence')
+                if name in sync_map}
+    plan = sync_map['native_clock_plan']
+    times = sync_map.get('target_time') if source_times is None else source_times
+    if times is None:
+        times = [0., float(plan['source_duration_sec'])]
+    _, source, reference, piece_index, status = _exact_source_queries(plan, times)
+    return dict(target_time=source.tolist(), reference_time=_json_report_value(reference),
+                offset=_json_report_value(reference-source), confidence=[None] * len(source),
+                source_event_piece_index=[int(index) if index >= 0 else None for index in piece_index],
+                source_event_status=status.tolist(),
+                coordinate_array_usage='SOURCE_EVENT_QUERY_SAMPLES_ONLY; DO_NOT_INTERPOLATE_ACROSS_PIECES',
+                confidence_definition='NOT_ESTIMATED_FOR_REPORT_GRID; see independent source evidence',
+                native_clock_plan=_json_report_value(copy.deepcopy(plan)))
+
+
+def _build_exact_apply_map(sync_map, target_duration, progress):
+    from clock_plan import time_map_from_clock_plan
+    plan = sync_map['native_clock_plan']
+    mapping = time_map_from_clock_plan(plan)
+    duration = float(target_duration)
+    if (not math.isfinite(duration) or duration <= 0.
+            or abs(duration-float(plan['source_duration_sec'])) > .001):
+        raise ValueError('Exact sampling plan belongs to another source duration.')
+    grid = build_exact_time_grid(0., float(plan['source_duration_sec']), APPLY_MAP_STEP_SEC)
+    boundaries = np.array([value for piece in mapping.pieces
+                           for value in (piece.target[0], piece.target[-1])], dtype=np.float64)
+    grid = np.unique(np.r_[grid, boundaries])
+    mapping, source, reference, piece_index, status = _exact_source_queries(plan, grid)
+    tempo = np.full(len(source)-1, np.nan, dtype=np.float64)
+    segments = []
+    for index, piece in enumerate(mapping.pieces):
+        rate = float((piece.reference[-1]-piece.reference[0])/(piece.target[-1]-piece.target[0]))
+        local_tempo = 1. / rate
+        inside = ((piece_index[:-1] == index) & (piece_index[1:] == index)
+                  & np.isfinite(reference[:-1]) & np.isfinite(reference[1:]))
+        tempo[inside] = local_tempo
+        segments.append(dict(piece_index=index, source_begin_sec=float(piece.target[0]),
+                             source_end_sec=float(piece.target[-1]),
+                             reference_begin_sec=float(piece.reference[0]),
+                             reference_end_sec=float(piece.reference[-1]),
+                             clock_rate=rate, tempo=local_tempo,
+                             endpoint_semantics='GEOMETRIC_LIMITS; SOURCE_END_IS_EXCLUSIVE'))
+    source_gaps = [dict(source_begin_sec=float(left.target[-1]), source_end_sec=float(right.target[0]))
+                   for left, right in zip(mapping.pieces[:-1], mapping.pieces[1:])
+                   if right.target[0] > left.target[-1]]
+    reference_gaps, cursor = [], 0.
+    reference_duration = float(plan['reference_duration_sec'])
+    source_crops = []
+    for piece in mapping.pieces:
+        source_begin, source_end = float(piece.target[0]), float(piece.target[-1])
+        rate = float((piece.reference[-1]-piece.reference[0])/(source_end-source_begin))
+        intercept = float(piece.reference[0]-rate*source_begin)
+        visible_begin = max(source_begin, -intercept/rate)
+        visible_end = min(source_end, (reference_duration-intercept)/rate)
+        if visible_end <= visible_begin:
+            source_crops.append(dict(source_begin_sec=source_begin, source_end_sec=source_end))
+        else:
+            if source_begin < visible_begin:
+                source_crops.append(dict(source_begin_sec=source_begin, source_end_sec=visible_begin))
+            if visible_end < source_end:
+                source_crops.append(dict(source_begin_sec=visible_end, source_end_sec=source_end))
+        begin, end = max(0., float(piece.reference[0])), min(reference_duration, float(piece.reference[-1]))
+        if end <= begin:
+            continue
+        if begin > cursor:
+            reference_gaps.append(dict(reference_begin_sec=cursor, reference_end_sec=begin))
+        cursor = max(cursor, end)
+    if cursor < reference_duration:
+        reference_gaps.append(dict(reference_begin_sec=cursor, reference_end_sec=reference_duration))
+    tempos = [segment['tempo'] for segment in segments]
+    progress.done(100., 'Точный Piece-план подготовлен; монтажные границы не интерполируются')
+    return dict(target_time=source, reference_time=reference, offset=reference-source, tempo=tempo,
+                min_tempo=min(tempos), max_tempo=max(tempos),
+                source_event_piece_index=piece_index, source_event_status=status,
+                exact_segments=segments, source_regions_omitted=source_gaps,
+                source_regions_cropped_by_output=source_crops,
+                source_omission_definition='Internal edit gaps; output crops are listed separately.',
+                reference_regions_without_source=reference_gaps,
+                clock_start_offset_sec=float(mapping.pieces[0].reference[0]-mapping.pieces[0].target[0]),
+                clock_end_offset_sec=float(mapping.pieces[-1].reference[-1]-mapping.pieces[-1].target[-1]),
+                native_clock_plan=copy.deepcopy(plan),
+                coordinate_array_usage='SOURCE_EVENT_QUERY_SAMPLES_ONLY; DO_NOT_INTERPOLATE_ACROSS_PIECES',
+                legacy_segmented_apply_allowed=False)
+
+
 def build_apply_map(
     sync_map,
     target_duration,
@@ -431,6 +564,9 @@ def build_apply_map(
         "ПОДГОТОВКА APPLY MAP",
         0.0,
     )
+
+    if 'native_clock_plan' in sync_map:
+        return _build_exact_apply_map(sync_map, target_duration, progress)
 
     original_time = np.asarray(
         sync_map[
@@ -593,9 +729,13 @@ def validate_apply_map_limits(
     экстремального изменения скорости.
     """
 
-    tempo = apply_map[
-        "tempo"
-    ]
+    if 'native_clock_plan' in apply_map:
+        from clock_plan import time_map_from_clock_plan
+        mapping = time_map_from_clock_plan(apply_map['native_clock_plan'])
+        tempo = np.array([float((piece.target[-1]-piece.target[0]) /
+                                (piece.reference[-1]-piece.reference[0])) for piece in mapping.pieces])
+    else:
+        tempo = apply_map["tempo"]
 
     if len(tempo) == 0:
         raise RuntimeError(
@@ -664,6 +804,27 @@ def save_pre_apply_map_csv(
         output_dir
         / PRE_APPLY_MAP_CSV
     )
+
+    if 'native_clock_plan' in apply_map:
+        from clock_plan import time_map_from_clock_plan
+        time_map_from_clock_plan(apply_map['native_clock_plan'])
+        with path.open('w', newline='', encoding='utf-8-sig') as file:
+            writer = csv.writer(file, delimiter=';')
+            writer.writerow(['target_time_sec', 'offset_sec', 'reference_time_sec',
+                             'tempo_to_reference', 'piece_index', 'source_event_status'])
+            for index, source in enumerate(apply_map['target_time']):
+                reference = apply_map['reference_time'][index]
+                offset = apply_map['offset'][index]
+                tempo = apply_map['tempo'][index] if index < len(apply_map['tempo']) else np.nan
+                piece = int(apply_map['source_event_piece_index'][index])
+                writer.writerow([f'{source:.9f}',
+                                 f'{offset:.9f}' if math.isfinite(offset) else '',
+                                 f'{reference:.9f}' if math.isfinite(reference) else '',
+                                 f'{tempo:.12f}' if math.isfinite(tempo) else '',
+                                 piece if piece >= 0 else '',
+                                 apply_map['source_event_status'][index]])
+        progress.done(100., 'Точные SOURCE-события сохранены; отсутствующие координаты оставлены пустыми')
+        return path
 
     target_time = (
         apply_map[
@@ -834,17 +995,37 @@ def save_apply_plan_json(
             ),
     }
 
+    if 'native_clock_plan' in apply_map:
+        from clock_plan import time_map_from_clock_plan
+        time_map_from_clock_plan(apply_map['native_clock_plan'])
+        data.update(status=apply_map.get('application_status', 'PREPARED_NOT_APPLIED'),
+                    sampling_representation='EXACT_NATIVE_PIECES',
+                    native_clock_plan=apply_map['native_clock_plan'],
+                    exact_segments=apply_map['exact_segments'],
+                    source_regions_omitted=apply_map['source_regions_omitted'],
+                    source_regions_cropped_by_output=apply_map['source_regions_cropped_by_output'],
+                    source_omission_definition=apply_map['source_omission_definition'],
+                    reference_regions_without_source=apply_map['reference_regions_without_source'],
+                    coordinate_array_usage=apply_map['coordinate_array_usage'],
+                    source_event_queries={
+                        'target_time': apply_map['target_time'],
+                        'reference_time': apply_map['reference_time'],
+                        'offset': apply_map['offset'],
+                        'piece_index': [int(index) if index >= 0 else None
+                                        for index in apply_map['source_event_piece_index']],
+                        'status': apply_map['source_event_status']},
+                    tempo_definition='Analytic reciprocal rate within each Piece; no tempo assigned across edits.',
+                    legacy_segmented_apply_allowed=False)
+
     with path.open(
         "w",
         encoding="utf-8",
     ) as file:
 
-        json.dump(
-            data,
-            file,
-            ensure_ascii=False,
-            indent=2,
-        )
+        if 'native_clock_plan' in apply_map:
+            json.dump(_json_report_value(data), file, ensure_ascii=False, indent=2, allow_nan=False)
+        else:
+            json.dump(data, file, ensure_ascii=False, indent=2)
 
     progress.update(
         100.0,
@@ -914,20 +1095,22 @@ def save_apply_plan_jpeg(
         1,
     )
 
-    ax.plot(
-        time_axis,
-        offset,
-        linewidth=1.8,
-        label="Offset",
-    )
-
-    ax.plot(
-        time_axis[:-1],
-        tempo,
-        linewidth=1.0,
-        alpha=0.65,
-        label="Local tempo",
-    )
+    if 'native_clock_plan' in apply_map:
+        from clock_plan import time_map_from_clock_plan
+        mapping = time_map_from_clock_plan(apply_map['native_clock_plan'])
+        for index, piece in enumerate(mapping.pieces):
+            source, reference = piece.target, piece.reference
+            local_tempo = float((source[-1]-source[0]) / (reference[-1]-reference[0]))
+            ax.plot(source, reference-source, linewidth=1.8, color='tab:blue',
+                    label='Смещение отдельного Piece' if index == 0 else None)
+            ax.plot(source, np.full(len(source), local_tempo), linewidth=1., alpha=.65,
+                    color='tab:orange', label='Постоянный tempo Piece' if index == 0 else None)
+        for index, gap in enumerate(apply_map['source_regions_omitted']):
+            ax.axvspan(gap['source_begin_sec'], gap['source_end_sec'], color='grey', alpha=.15,
+                       label='Пропущенный исходный материал' if index == 0 else None)
+    else:
+        ax.plot(time_axis, offset, linewidth=1.8, label='Offset')
+        ax.plot(time_axis[:-1], tempo, linewidth=1., alpha=.65, label='Local tempo')
 
     ax.axhline(
         0.0,
@@ -1111,6 +1294,17 @@ def save_pre_apply_report(
         f"{apply_map['max_tempo']:.9f}"
     )
 
+    if 'native_clock_plan' in apply_map:
+        lines += ['', 'EXACT SAMPLING REPRESENTATION: NATIVE PIECES',
+                  'Coordinate arrays are SOURCE-event query samples, not an interpolable render map.',
+                  'Omitted/cropped SOURCE events have no rendered reference coordinate.',
+                  f"Piece clocks: {len(apply_map['exact_segments'])}",
+                  'Tempo is defined only inside a Piece; it is not computed across a cut or a gap.',
+                  'Endpoint coordinates in exact_segments are geometric limits, not extra audio frames.',
+                  'Omitted source regions: ' + json.dumps(apply_map['source_regions_omitted']),
+                  'Source regions cropped by output extent: ' + json.dumps(apply_map['source_regions_cropped_by_output']),
+                  'Reference regions without source: ' + json.dumps(apply_map['reference_regions_without_source'])]
+
     lines.append(
         ""
     )
@@ -1153,13 +1347,18 @@ def save_pre_apply_report(
         "  Source TARGET has NOT been modified."
     )
 
-    lines.append(
-        "  Audio rendering has NOT been performed."
-    )
-
-    lines.append(
-        "  The next stage will create a new file."
-    )
+    if 'native_clock_plan' in apply_map:
+        application = apply_map.get('application_status', 'PREPARED_NOT_APPLIED')
+        if application == 'RENDERED':
+            lines += ['  The exact native plan has been rendered to a separate output.',
+                      '  Actual-output verification is recorded in the final render reports.']
+        elif application == 'NOT_APPLIED_ORIGINAL_RETAINED':
+            lines.append('  No new audio was created; the original source was retained.')
+        else:
+            lines.append('  This exact plan is prepared; this report alone does not certify an audio render.')
+    else:
+        lines += ['  Audio rendering has NOT been performed.',
+                  '  The next stage will create a new file.']
 
     lines.append(
         ""

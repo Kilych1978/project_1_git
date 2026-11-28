@@ -1,9 +1,9 @@
 """Conservative, channel-aware coarse time measurements from spectral envelopes.
 
-This module proposes measurements; it never modifies an audio map or audio.  A
-measurement is confirmed only after channel/band selection on training windows
-and verification on separate windows.  Scores are envelope correlations, not a
-claim that PCM from different mixes is identical.
+This module proposes measurements; it never modifies an audio map or audio.
+Training and check correlation templates are separate, but the surrounding
+preprocessing/search support is shared. A CONFIRMED result is a local spectral
+correspondence, not physically independent raw-clock proof or render permission.
 """
 from __future__ import annotations
 
@@ -323,6 +323,14 @@ def match_window(refbank: Any, tgtbank: Any, target_time: float,
               'target_view': None, 'band': None, 'probes': [],
               'normalization': None,
               'disjoint_holdouts': [], 'hit_boundary': False,
+              'validation_scope': {
+                  'correlation_templates_separated': True,
+                  'physical_train_holdout_independent': False,
+                  'shared_preprocessing_support': True,
+                  'normalization_frozen_from_original': frozen_normalization is not None,
+                  'render_authorized': False,
+                  'reason': ('Local trend, normalization and search regions may read shared PCM; '
+                             'the legacy disjoint_holdouts field names correlation templates only.')},
               'reason': 'No reliable common spectral events.'}
     if not all(math.isfinite(float(x)) for x in
                (target_time, search_center, search_radius, window_sec)):
@@ -356,8 +364,10 @@ def match_window(refbank: Any, tgtbank: Any, target_time: float,
         return answer
     hop = max(ref.hop, tgt.hop)
     width = min(0.65, window_sec / 10.0)
-    # Interleaved, explicitly non-overlapping intervals.  No holdout chooses a
-    # view, frequency band, rate, or training candidate.
+    # These correlation templates are interleaved and non-overlapping. Their
+    # full preprocessing/search footprints are NOT disjoint: local trend and
+    # whole-query normalization share surrounding samples. This remains useful
+    # local spectral evidence, never an independent source-clock certificate.
     train_times = target_time + window_sec * np.asarray([-0.375, -0.125, 0.125, 0.375])
     holdout_times = target_time + window_sec * np.asarray([-0.25, 0.0, 0.25])
     candidates = []
@@ -479,5 +489,6 @@ def match_window(refbank: Any, tgtbank: Any, target_time: float,
         answer['reason'] = 'The affine proposal touches the search boundary.'
     else:
         answer['status'] = 'CONFIRMED'
-        answer['reason'] = 'Training channel/band proposal confirmed by disjoint holdout events.'
+        answer['reason'] = ('Common spectral pattern agrees in held-out correlation templates; '
+                            'shared preprocessing support is not independent raw-clock proof.')
     return answer

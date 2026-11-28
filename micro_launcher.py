@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from analyzer import prepare_audio_analysis
+from applier import source_map_report_coordinates
 from common import Progress, SelectedTracks, build_exact_time_grid
 from pcm_core.config import Settings
 from stable_pcm_refiner import refine_stable_audio
@@ -70,12 +71,10 @@ def main():
                 'pcm_micro_refinement': report,
                 'native_clock_plan': final_map.get('native_clock_plan'),
                 'sampling_policy': 'STABLE_AFFINE_CLOCKS_ONLY',
-                'target_time': final_map['target_time'].tolist(),
-                'reference_time': final_map['reference_time'].tolist(),
-                'offset': final_map['offset'].tolist(),
+                **source_map_report_coordinates(final_map),
                 'audio_rendered': report['status'] == 'PCM_REFINED',
-                'reference_time_definition': ('Nominal clock; exact PCM sampling plan: pcm_micro_refinement.fine_map'
-                    if report.get('nominal_map_has_pcm_layers') else 'REFERENCE = TARGET + OFFSET')}
+                'reference_time_definition': ('Exact source sampling clock: native_clock_plan.mapping'
+                    if final_map.get('native_clock_plan') is not None else 'REFERENCE = TARGET + OFFSET')}
     with (output / 'FINAL_SYNC_MAP.json').open('w', encoding='utf-8') as file:
         json.dump(snapshot, file, ensure_ascii=False, indent=2)
     progress.done(100., 'Результат и отчёты сохранены')

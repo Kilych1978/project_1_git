@@ -34,6 +34,41 @@ def _selection(result):
     return {key: result.get(key) for key in ('reference_view', 'target_view', 'band')}
 
 
+def compile_native_clock(sync_map, *, source_duration=None, reference_duration=None):
+    """Validate an exact plan before observations; never rescue it with arrays."""
+    if 'native_clock_plan' not in sync_map:
+        return None
+    from clock_plan import time_map_from_clock_plan
+    plan = sync_map['native_clock_plan']
+    mapping = time_map_from_clock_plan(plan)
+    for key,actual in (('source_duration_sec',source_duration),
+                       ('reference_duration_sec',reference_duration)):
+        if actual is not None:
+            value = _number(actual)
+            if value is None or value<=0 or abs(float(plan[key])-value)>.001:
+                raise ValueError('Точный план относится к другой длительности исходной или эталонной дорожки.')
+    return mapping
+
+
+def mapped_source_offset(sync_map, source_time, *, native_mapping=None):
+    """An omitted/cropped SOURCE event has no offset, rather than zero lag."""
+    source_time = _number(source_time)
+    if source_time is None:
+        raise ValueError('A finite source-event time is required.')
+    if 'native_clock_plan' in sync_map:
+        from clock_plan import clock_map_reference_at
+        mapping = native_mapping if native_mapping is not None else compile_native_clock(sync_map)
+        reference = float(clock_map_reference_at(mapping,np.array([source_time]),
+                          float(sync_map['native_clock_plan']['reference_duration_sec']))[0])
+        return reference-source_time if math.isfinite(reference) else None
+    times = np.asarray(sync_map['target_time'],dtype=float)
+    offsets = np.asarray(sync_map['offset'],dtype=float)
+    if (times.ndim!=1 or offsets.shape!=times.shape or not len(times)
+            or not np.all(np.isfinite(times)) or not np.all(np.isfinite(offsets))):
+        raise ValueError('A finite coarse synchronization map is required.')
+    return float(np.interp(source_time,times,offsets))
+
+
 class CoarseEvidence:
     """Independent coarse clock observations backed by bounded feature banks.
 
@@ -119,6 +154,7 @@ class CoarseEvidence:
                 'band': reverse.get('band'),
                 'reverse_selection': _selection(reverse),
                 'normalization': copy.deepcopy(reverse.get('normalization')),
+                'validation_scope': copy.deepcopy(reverse.get('validation_scope')),
                 'probes': copy.deepcopy(reverse.get('probes', [])),
                 'holdouts': copy.deepcopy(reverse.get('disjoint_holdouts', reverse.get('holdouts', []))),
                 'hit_boundary': bool(reverse.get('hit_boundary', False)),
@@ -166,25 +202,30 @@ class CoarseEvidence:
 
     @staticmethod
     def _mapped_offset(sync_map, source_time):
-        times = np.asarray(sync_map['target_time'], dtype=float)
-        offsets = np.asarray(sync_map['offset'], dtype=float)
-        if not len(times) or times.shape != offsets.shape or not np.all(np.isfinite(times)) or not np.all(np.isfinite(offsets)):
-            raise ValueError('A finite coarse synchronization map is required.')
-        return float(np.interp(source_time, times, offsets))
+        return mapped_source_offset(sync_map,source_time)
 
-    def _row(self, reference_time, sync_map):
+    def _row(self, reference_time, sync_map, *, native_mapping=None):
+        exact = 'native_clock_plan' in sync_map
+        if exact and native_mapping is None:
+            original = self._original()
+            native_mapping = compile_native_clock(sync_map,source_duration=original.target_bank.duration,
+                                                   reference_duration=original.reference_bank.duration)
         observation = self._observe(reference_time)
         original = self._original()._observe(reference_time)
         before_known = original['status'] == 'CONFIRMED'
         after_known = observation['status'] == 'CONFIRMED' and before_known
         source_time = original['target_time']
-        predicted = None if source_time is None else self._mapped_offset(sync_map, source_time)
+        predicted = (None if source_time is None else
+                     mapped_source_offset(sync_map,source_time,native_mapping=native_mapping))
+        omitted = bool(exact and before_known and source_time is not None and predicted is None)
+        if omitted:
+            after_known = False
         before = original['offset'] if before_known else None
         after = observation['offset'] if after_known else None
         # A source-map residual is inferred; an actual-output residual is
         # measured against zero, regardless of the original map prediction.
         expected = 0.0 if self._source is not None else predicted
-        error = None if after is None else abs(after - expected)
+        error = None if after is None or expected is None else abs(after - expected)
         holdouts = observation.get('holdouts', [])
         passed = [p for p in holdouts if p.get('confirms_frozen_model', True)]
         residuals = [_number(p.get('residual_sec')) for p in passed]
@@ -211,7 +252,7 @@ class CoarseEvidence:
             'comparison_reference_time': float(reference_time),
             'comparison_key': original['comparison_key'],
             'rendered_target_time': observation.get('rendered_target_time'),
-            'predicted_offset': 0.0 if predicted is None else predicted,
+            'predicted_offset': predicted if exact else (0.0 if predicted is None else predicted),
             'before_offset': before, 'before_selected_offset': before,
             'before_correlation': before_corr, 'before_selected_correlation': before_corr,
             'before_bidirectional_offset': before,
@@ -228,9 +269,13 @@ class CoarseEvidence:
             'bidir_disagreement': disagreement, 'bidir_prediction_error': error,
             'bidir_status': status,
             'feature_backend': True, 'evidence_kind': EVIDENCE_KIND,
-            'feature_status': observation['status'],
+            'feature_status': 'UNVERIFIABLE' if omitted else observation['status'],
             'feature_original_status': original['status'],
-            'feature_verification_lost': bool(self._source is not None and before_known and not after_known),
+            'feature_observed_status': observation['status'],
+            'feature_observed_offset': observation.get('offset'),
+            'feature_verification_lost': bool(omitted or self._source is not None and before_known and not after_known),
+            'feature_map_event_omitted': omitted,
+            'feature_exact_source_plan': exact,
             'feature_actual_output': self._source is not None,
             'estimator': EVIDENCE_KIND, 'uncertainty_sec': uncertainty,
             'before_uncertainty_sec': before_uncertainty,
@@ -238,14 +283,19 @@ class CoarseEvidence:
             'reference_view': original['reference_view'], 'target_view': original['target_view'],
             'feature_band': original['band'], 'frozen_selection': dict(original['reverse_selection']),
             'feature_normalization': copy.deepcopy(original['normalization']),
+            'feature_validation_scope':copy.deepcopy(original.get('validation_scope')),
             'probes': copy.deepcopy(observation['probes']),
             'holdouts': copy.deepcopy(holdouts), 'feature_hit_boundary': observation['hit_boundary'],
-            'feature_reason': observation['reason'],
+            'feature_reason': ('KNOWN_SOURCE_EVENT_OMITTED_BY_EXACT_CLOCK_PLAN' if omitted
+                               else observation['reason']),
         }
 
     def validate(self, sync_map, target_duration, progress=None, interval_sec=60.0):
         """Validate a proposed map or actual output on fixed reference windows."""
         from common import format_seconds
+        original = self._original()
+        native_mapping = compile_native_clock(sync_map,source_duration=original.target_bank.duration,
+                                               reference_duration=original.reference_bank.duration)
         requested_interval = 60.0 if interval_sec is None else float(interval_sec)
         reference_duration = float(self.reference_bank.duration)
         # Short excerpts need enough independent controls to establish the
@@ -265,7 +315,7 @@ class CoarseEvidence:
             progress.stage('НЕЗАВИСИМАЯ ПРОВЕРКА ОБЩИХ ЗВУКОВЫХ СОБЫТИЙ', 0.0)
         rows = []
         for index, query in enumerate(times, 1):
-            row = self._row(query, sync_map)
+            row = self._row(query, sync_map, native_mapping=native_mapping)
             row['feature_validation_interval_sec'] = effective_interval
             row['feature_requested_interval_sec'] = requested_interval
             rows.append(row)

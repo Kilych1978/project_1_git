@@ -36,6 +36,17 @@ def warped(values, offset, rate=1.0):
 
 
 class CoarseMatcherTests(unittest.TestCase):
+    def test_spectral_match_does_not_claim_physically_independent_clock_proof(self):
+        x = latent()
+        result = match_window(bank(x), bank(warped(x, .3)), 24., search_radius=1.)
+        self.assertEqual(result['status'], 'CONFIRMED')
+        scope = result['validation_scope']
+        self.assertTrue(scope['correlation_templates_separated'])
+        self.assertTrue(scope['shared_preprocessing_support'])
+        self.assertFalse(scope['physical_train_holdout_independent'])
+        self.assertFalse(scope['normalization_frozen_from_original'])
+        self.assertFalse(scope['render_authorized'])
+
     def assert_match(self, result, offset, rate=1., query=24.):
         self.assertEqual(result['status'], 'CONFIRMED', result)
         self.assertAlmostEqual(result['offset'], offset + (rate - 1) * query, delta=.035)

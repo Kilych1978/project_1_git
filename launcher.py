@@ -929,6 +929,9 @@ def main():
         apply_progress,
     )
     validate_apply_map_limits(apply_map)
+    if apply_map.get('native_clock_plan') is not None:
+        apply_map['application_status'] = ('NOT_APPLIED_ORIGINAL_RETAINED'
+                                           if render_result.get('copied_without_reencode') else 'RENDERED')
 
     save_pre_apply_map_csv(
         output_dir,
@@ -1005,6 +1008,11 @@ def main():
 
     final_map_json = output_dir / "FINAL_SYNC_MAP.json"
 
+    map_report_coordinates = source_map_report_coordinates(
+        final_sync_map, source_times=(apply_map['target_time']
+                                     if final_sync_map.get('native_clock_plan') is not None else None))
+    coarse_report_coordinates = source_map_report_coordinates(coarse_sync_map)
+
     final_json = {
         "reference_file": str(selected.reference.path),
         "target_file": str(selected.target.path),
@@ -1016,13 +1024,9 @@ def main():
         "output_duration": float(rendered_info.duration),
         "reference_time_definition": ('Exact source sampling clock: native_clock_plan.mapping'
             if final_sync_map.get('native_clock_plan') else 'REFERENCE = TARGET + OFFSET'),
-        "native_clock_plan": final_sync_map.get('native_clock_plan'),
         "sampling_policy": "STABLE_AFFINE_CLOCKS_ONLY",
         "stable_clock_proposal_status": stable_proposal.get('status'),
-        "target_time": [float(x) for x in final_sync_map["target_time"]],
-        "offset": [float(x) for x in final_sync_map["offset"]],
-        "reference_time": [float(x) for x in final_sync_map["reference_time"]],
-        "confidence": [float(x) for x in final_sync_map["confidence"]],
+        **map_report_coordinates,
         "apply_min_tempo": float(apply_map["min_tempo"]),
         "apply_max_tempo": float(apply_map["max_tempo"]),
         "trusted_anchor_count": int(trusted_count),
@@ -1036,11 +1040,7 @@ def main():
         "safe_validation_assessment": dense_safe_assessment,
         "render_aware_non_regression": render_guard_report,
         "pcm_micro_refinement": pcm_report,
-        "coarse_map_before_pcm": {
-            'target_time': [float(x) for x in coarse_sync_map['target_time']],
-            'reference_time': [float(x) for x in coarse_sync_map['reference_time']],
-            'offset': [float(x) for x in coarse_sync_map['offset']],
-        },
+        "coarse_map_before_pcm": coarse_report_coordinates,
         "robust_verdict": robust_result["quality"]["verdict"],
         "robust_score": float(robust_result["quality"]["score"]),
         "render_encoder": render_result["encoder"],
@@ -1077,8 +1077,10 @@ def main():
     russian_reports = create_russian_report_copies(output_dir)
 
     elapsed = time.time() - total_start
-    start_offset = float(final_sync_map["offset"][0])
-    end_offset = float(final_sync_map["offset"][-1])
+    start_offset = (apply_map['clock_start_offset_sec'] if apply_map.get('native_clock_plan') is not None
+                    else float(final_sync_map['offset'][0]))
+    end_offset = (apply_map['clock_end_offset_sec'] if apply_map.get('native_clock_plan') is not None
+                  else float(final_sync_map['offset'][-1]))
 
     print()
     print("=" * 78)

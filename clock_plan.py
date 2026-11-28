@@ -361,9 +361,44 @@ def time_map_from_clock_plan(plan):
     return mapping
 
 
+def clock_map_reference_at(mapping, source_times, reference_duration):
+    """Locate SOURCE events that actually survive the compiled sampling plan.
+
+    Geometrical piece endpoints are useful for drawing a clock, but an event
+    at a removed piece's exclusive end is not rendered. Likewise, a reference
+    time outside the output extent is cropped. Use the same half-open domains
+    and inverse sampling operation as the renderer, without interpolating
+    across edits. Callers must compile/validate ``mapping`` before using it.
+    """
+    duration = _finite(reference_duration, 'reference duration')
+    if duration <= 0 or type(mapping) is not TimeMap:
+        raise ValueError('A compiled exact clock map and positive output duration are required.')
+    source = np.asarray(source_times, dtype=np.float64)
+    if not np.isfinite(source).all():
+        raise ValueError('Source event times must be finite.')
+    reference = np.full(source.shape, np.nan, dtype=np.float64)
+    for piece in mapping.pieces:
+        included = (source >= piece.target[0]) & (source < piece.target[-1])
+        reference[included] = piece.reference_at(source[included])
+    visible = np.isfinite(reference) & (reference >= 0.) & (reference < duration)
+    reference[~visible] = np.nan
+    if np.any(visible):
+        recovered, _rates = mapping.inverse_with_rate(reference[visible])
+        # This is only a floating-point consistency check of the very same
+        # map, not an acoustic uncertainty or permission to move an event.
+        scale = np.maximum(1., np.abs(source[visible]))
+        tolerance = np.maximum(1e-9, 32*np.spacing(scale))
+        survived = np.isfinite(recovered) & (np.abs(recovered-source[visible]) <= tolerance)
+        values = reference[visible]
+        values[~survived] = np.nan
+        reference[visible] = values
+    return reference
+
+
 def clock_plan_offset_at(plan, source_time):
-    """None means omitted/unmapped source; it never means zero timing error."""
+    """None means omitted/cropped source; never a zero timing error."""
     source_time = _finite(source_time, 'source event time')
     mapping = time_map_from_clock_plan(plan)
-    reference = float(mapping.forward(np.array([source_time]))[0])
+    reference = float(clock_map_reference_at(
+        mapping, np.array([source_time]), plan['reference_duration_sec'])[0])
     return reference-source_time if math.isfinite(reference) else None

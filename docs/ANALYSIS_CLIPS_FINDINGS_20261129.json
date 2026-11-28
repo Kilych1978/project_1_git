@@ -1,0 +1,950 @@
+{
+  "schema": 1,
+  "kind": "SANITIZED_SOURCE_TIMING_RESEARCH",
+  "date": "2026-11-29",
+  "distinct_queries": 9,
+  "alternate_raw_candidate_policies": [
+    "spectral_physical",
+    "all_physical"
+  ],
+  "per_raw_method_attempts": 18,
+  "query_positions_local_sec": [
+    8,
+    16,
+    24
+  ],
+  "source_clip_start_absolute_sec": {
+    "01": 179.0,
+    "02": 4409.0,
+    "03": 4769.0
+  },
+  "sample_rate_hz": 12000,
+  "sample_format": "f32le",
+  "reference_channels": 6,
+  "source_channels": 2,
+  "spectral_internal_counts": {
+    "UNVERIFIABLE": 3,
+    "CONFIRMED": 5,
+    "AMBIGUOUS": 1
+  },
+  "raw_method_counts": {
+    "strict_raw": {
+      "UNVERIFIABLE": 18
+    },
+    "bounded_raw": {
+      "UNKNOWN": 18
+    },
+    "envelope": {
+      "UNKNOWN": 18
+    }
+  },
+  "queries": [
+    {
+      "clip_id": "01",
+      "source_local_sec": 8.0,
+      "source_absolute_sec": 187.0,
+      "original_search_rate_hint": 0.997982153254566,
+      "strict_raw": {
+        "status": "UNVERIFIABLE",
+        "reason": "NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS"
+      },
+      "bounded_raw": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_AFFINE_TRAINING"
+      },
+      "phase_invariant_rms": {
+        "status": "UNKNOWN",
+        "reason": "INDEPENDENT_ENVELOPE_HOLDS_NOT_VERIFIED",
+        "accepted_reference_interval_local_sec": null,
+        "source_context_sec": 16.8,
+        "source_template_sec": 0.8,
+        "train_hypothesis_rate": 0.997982153254566,
+        "train_rate_interval": [
+          0.9977643396893717,
+          1.0007345246692958
+        ],
+        "train_points": 3,
+        "train_span_sec": 8.399999999999999,
+        "train_median_ncc": 0.9184856532639413,
+        "diagnostic_center_ncc": 0.9423984419023631,
+        "diagnostic_center_verified": true,
+        "diagnostic_center_reference_interval_local_sec": [
+          7.992919560264184,
+          8.004729015744362
+        ],
+        "phase_point_verified": false,
+        "render_authorized": false
+      },
+      "spectral": {
+        "internal_status": "UNVERIFIABLE",
+        "offset_sec": null,
+        "measured_uncertainty_sec": null,
+        "diagnostic_ncc": 0.15343902849443314,
+        "diagnostic_margin": 0.03529565818726378,
+        "frozen_reference_view": "FC",
+        "frozen_source_view": "FL",
+        "frozen_band": "low_mid",
+        "strict_full_pcm_support_independent": false
+      }
+    },
+    {
+      "clip_id": "01",
+      "source_local_sec": 16.0,
+      "source_absolute_sec": 195.0,
+      "original_search_rate_hint": 0.997982153254566,
+      "strict_raw": {
+        "status": "UNVERIFIABLE",
+        "reason": "NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS"
+      },
+      "bounded_raw": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_AFFINE_TRAINING"
+      },
+      "phase_invariant_rms": {
+        "status": "UNKNOWN",
+        "reason": "CENTRAL_ENVELOPE_INTERVAL_NOT_VERIFIED",
+        "accepted_reference_interval_local_sec": null,
+        "source_context_sec": 16.8,
+        "source_template_sec": 0.8,
+        "train_hypothesis_rate": 0.9986157927169502,
+        "train_rate_interval": [
+          0.9986157927169502,
+          0.9996949599263226
+        ],
+        "train_points": 3,
+        "train_span_sec": 8.4,
+        "train_median_ncc": 0.942169349367598,
+        "diagnostic_center_ncc": 0.9186172307643506,
+        "diagnostic_center_verified": false,
+        "diagnostic_center_reference_interval_local_sec": [
+          15.970449236227694,
+          15.9751926612431
+        ],
+        "phase_point_verified": false,
+        "render_authorized": false
+      },
+      "spectral": {
+        "internal_status": "CONFIRMED",
+        "offset_sec": -0.03066102664925551,
+        "measured_uncertainty_sec": 0.02,
+        "diagnostic_ncc": 0.8815061537797897,
+        "diagnostic_margin": 0.6596014567470717,
+        "frozen_reference_view": "FC",
+        "frozen_source_view": "FL",
+        "frozen_band": "low_mid",
+        "strict_full_pcm_support_independent": false
+      }
+    },
+    {
+      "clip_id": "01",
+      "source_local_sec": 24.0,
+      "source_absolute_sec": 203.0,
+      "original_search_rate_hint": 0.997982153254566,
+      "strict_raw": {
+        "status": "UNVERIFIABLE",
+        "reason": "NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS"
+      },
+      "bounded_raw": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_AFFINE_TRAINING"
+      },
+      "phase_invariant_rms": {
+        "status": "UNKNOWN",
+        "reason": "CENTRAL_ENVELOPE_INTERVAL_NOT_VERIFIED",
+        "accepted_reference_interval_local_sec": null,
+        "source_context_sec": 16.8,
+        "source_template_sec": 0.8,
+        "train_hypothesis_rate": 0.9982692711359589,
+        "train_rate_interval": [
+          0.9982692711359589,
+          0.9997312621871886
+        ],
+        "train_points": 4,
+        "train_span_sec": 12.600000000000001,
+        "train_median_ncc": 0.9452760193131091,
+        "diagnostic_center_ncc": 0.42414608845576407,
+        "diagnostic_center_verified": false,
+        "phase_point_verified": false,
+        "render_authorized": false
+      },
+      "spectral": {
+        "internal_status": "UNVERIFIABLE",
+        "offset_sec": null,
+        "measured_uncertainty_sec": null,
+        "diagnostic_ncc": 0.9476106447529217,
+        "diagnostic_margin": 0.7489655844372747,
+        "frozen_reference_view": "FC",
+        "frozen_source_view": "FL",
+        "frozen_band": "low_mid",
+        "strict_full_pcm_support_independent": false
+      }
+    },
+    {
+      "clip_id": "02",
+      "source_local_sec": 8.0,
+      "source_absolute_sec": 4417.0,
+      "original_search_rate_hint": 0.996017511539256,
+      "strict_raw": {
+        "status": "UNVERIFIABLE",
+        "reason": "NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS"
+      },
+      "bounded_raw": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_AFFINE_TRAINING"
+      },
+      "phase_invariant_rms": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_ENVELOPE_TRAINING",
+        "accepted_reference_interval_local_sec": null,
+        "source_context_sec": 16.8,
+        "source_template_sec": 0.8,
+        "train_hypothesis_rate": null,
+        "train_rate_interval": null,
+        "train_points": null,
+        "train_span_sec": null,
+        "train_median_ncc": null,
+        "diagnostic_center_verified": false,
+        "phase_point_verified": false,
+        "render_authorized": false
+      },
+      "spectral": {
+        "internal_status": "CONFIRMED",
+        "offset_sec": 1.656922416529815,
+        "measured_uncertainty_sec": 0.02,
+        "diagnostic_ncc": 0.9586198437168885,
+        "diagnostic_margin": 0.6215474640654098,
+        "frozen_reference_view": "FC",
+        "frozen_source_view": "FL",
+        "frozen_band": "high",
+        "strict_full_pcm_support_independent": false
+      }
+    },
+    {
+      "clip_id": "02",
+      "source_local_sec": 16.0,
+      "source_absolute_sec": 4425.0,
+      "original_search_rate_hint": 0.996017511539256,
+      "strict_raw": {
+        "status": "UNVERIFIABLE",
+        "reason": "NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS"
+      },
+      "bounded_raw": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_AFFINE_TRAINING"
+      },
+      "phase_invariant_rms": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_ENVELOPE_TRAINING",
+        "accepted_reference_interval_local_sec": null,
+        "source_context_sec": 16.8,
+        "source_template_sec": 0.8,
+        "train_hypothesis_rate": null,
+        "train_rate_interval": null,
+        "train_points": null,
+        "train_span_sec": null,
+        "train_median_ncc": null,
+        "diagnostic_center_verified": false,
+        "phase_point_verified": false,
+        "render_authorized": false
+      },
+      "spectral": {
+        "internal_status": "CONFIRMED",
+        "offset_sec": 1.6350625088443849,
+        "measured_uncertainty_sec": 0.020000000000003126,
+        "diagnostic_ncc": 0.9696790927863451,
+        "diagnostic_margin": 0.7550475279692503,
+        "frozen_reference_view": "FC",
+        "frozen_source_view": "FL",
+        "frozen_band": "high",
+        "strict_full_pcm_support_independent": false
+      }
+    },
+    {
+      "clip_id": "02",
+      "source_local_sec": 24.0,
+      "source_absolute_sec": 4433.0,
+      "original_search_rate_hint": 0.996017511539256,
+      "strict_raw": {
+        "status": "UNVERIFIABLE",
+        "reason": "NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS"
+      },
+      "bounded_raw": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_AFFINE_TRAINING"
+      },
+      "phase_invariant_rms": {
+        "status": "UNKNOWN",
+        "reason": "INDEPENDENT_ENVELOPE_HOLDS_NOT_VERIFIED",
+        "accepted_reference_interval_local_sec": null,
+        "source_context_sec": 16.8,
+        "source_template_sec": 0.8,
+        "train_hypothesis_rate": 0.9986557722097019,
+        "train_rate_interval": [
+          0.9986557722097019,
+          0.9997426960814216
+        ],
+        "train_points": 3,
+        "train_span_sec": 8.400000000000002,
+        "train_median_ncc": 0.9701159967220729,
+        "diagnostic_center_ncc": 0.9812047806009524,
+        "diagnostic_center_verified": true,
+        "diagnostic_center_reference_interval_local_sec": [
+          25.6237967047697,
+          25.627791327858535
+        ],
+        "phase_point_verified": false,
+        "render_authorized": false
+      },
+      "spectral": {
+        "internal_status": "CONFIRMED",
+        "offset_sec": 1.6232026011580454,
+        "measured_uncertainty_sec": 0.02,
+        "diagnostic_ncc": 0.89646805570779,
+        "diagnostic_margin": 0.6910204160681099,
+        "frozen_reference_view": "FC",
+        "frozen_source_view": "FL",
+        "frozen_band": "high",
+        "strict_full_pcm_support_independent": false
+      }
+    },
+    {
+      "clip_id": "03",
+      "source_local_sec": 8.0,
+      "source_absolute_sec": 4777.0,
+      "original_search_rate_hint": 1.0135124721756807,
+      "strict_raw": {
+        "status": "UNVERIFIABLE",
+        "reason": "NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS"
+      },
+      "bounded_raw": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_AFFINE_TRAINING"
+      },
+      "phase_invariant_rms": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_ENVELOPE_TRAINING",
+        "accepted_reference_interval_local_sec": null,
+        "source_context_sec": 16.8,
+        "source_template_sec": 0.8,
+        "train_hypothesis_rate": null,
+        "train_rate_interval": null,
+        "train_points": null,
+        "train_span_sec": null,
+        "train_median_ncc": null,
+        "diagnostic_center_verified": false,
+        "phase_point_verified": false,
+        "render_authorized": false
+      },
+      "spectral": {
+        "internal_status": "UNVERIFIABLE",
+        "offset_sec": null,
+        "measured_uncertainty_sec": null,
+        "diagnostic_ncc": 0.7978989946845262,
+        "diagnostic_margin": 0.6743642696707908,
+        "frozen_reference_view": "energy_union",
+        "frozen_source_view": "FL",
+        "frozen_band": "low_mid",
+        "strict_full_pcm_support_independent": false
+      }
+    },
+    {
+      "clip_id": "03",
+      "source_local_sec": 16.0,
+      "source_absolute_sec": 4785.0,
+      "original_search_rate_hint": 1.0135124721756807,
+      "strict_raw": {
+        "status": "UNVERIFIABLE",
+        "reason": "NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS"
+      },
+      "bounded_raw": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_AFFINE_TRAINING"
+      },
+      "phase_invariant_rms": {
+        "status": "UNKNOWN",
+        "reason": "INDEPENDENT_ENVELOPE_HOLDS_NOT_VERIFIED",
+        "accepted_reference_interval_local_sec": null,
+        "source_context_sec": 16.8,
+        "source_template_sec": 0.8,
+        "train_hypothesis_rate": 0.9994292069373137,
+        "train_rate_interval": [
+          0.9985846132105008,
+          0.9994292069373137
+        ],
+        "train_points": 3,
+        "train_span_sec": 12.600000000000001,
+        "train_median_ncc": 0.8383210060049906,
+        "diagnostic_center_ncc": 0.9895317163546983,
+        "diagnostic_center_verified": true,
+        "diagnostic_center_reference_interval_local_sec": [
+          16.871767279748976,
+          16.875181996206013
+        ],
+        "holdouts": [
+          {
+            "source_local_sec": 11.8,
+            "status": "BOUNDED_INTERVAL",
+            "verified": true,
+            "best_ncc": 0.7654660899689056,
+            "reference_interval_local_sec": [
+              12.674814077492869,
+              12.679894509294801
+            ],
+            "interval_width_sec": 0.005080431801932406,
+            "reason": "ALL_NEAR_MAXIMUM_LOBES_RETAINED"
+          },
+          {
+            "source_local_sec": 16.0,
+            "status": "BOUNDED_INTERVAL",
+            "verified": true,
+            "best_ncc": 0.9895317163546983,
+            "reference_interval_local_sec": [
+              16.871767279748976,
+              16.875181996206013
+            ],
+            "interval_width_sec": 0.003414716457037059,
+            "reason": "ALL_NEAR_MAXIMUM_LOBES_RETAINED"
+          },
+          {
+            "source_local_sec": 20.2,
+            "status": "UNKNOWN",
+            "verified": false,
+            "best_ncc": 0.9822847032158468,
+            "reference_interval_local_sec": [
+              21.07471705724671,
+              21.12976894939551
+            ],
+            "interval_width_sec": 0.05505189214879991,
+            "reason": "PLAUSIBLE_INTERVAL_TOO_WIDE"
+          }
+        ],
+        "phase_point_verified": false,
+        "render_authorized": false
+      },
+      "spectral": {
+        "internal_status": "CONFIRMED",
+        "offset_sec": 0.8872850021217927,
+        "measured_uncertainty_sec": 0.027586837168385392,
+        "diagnostic_ncc": 0.8155191617057362,
+        "diagnostic_margin": 0.4606582509622958,
+        "frozen_reference_view": "energy_union",
+        "frozen_source_view": "FL",
+        "frozen_band": "low_mid",
+        "strict_full_pcm_support_independent": false
+      }
+    },
+    {
+      "clip_id": "03",
+      "source_local_sec": 24.0,
+      "source_absolute_sec": 4793.0,
+      "original_search_rate_hint": 1.0135124721756807,
+      "strict_raw": {
+        "status": "UNVERIFIABLE",
+        "reason": "NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS"
+      },
+      "bounded_raw": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_AFFINE_TRAINING"
+      },
+      "phase_invariant_rms": {
+        "status": "UNKNOWN",
+        "reason": "NO_BOUNDED_ENVELOPE_TRAINING",
+        "accepted_reference_interval_local_sec": null,
+        "source_context_sec": 16.8,
+        "source_template_sec": 0.8,
+        "train_hypothesis_rate": null,
+        "train_rate_interval": null,
+        "train_points": null,
+        "train_span_sec": null,
+        "train_median_ncc": null,
+        "diagnostic_center_verified": false,
+        "phase_point_verified": false,
+        "render_authorized": false
+      },
+      "spectral": {
+        "internal_status": "AMBIGUOUS",
+        "offset_sec": null,
+        "measured_uncertainty_sec": null,
+        "diagnostic_ncc": 0.8021228694139841,
+        "diagnostic_margin": 0.6695862183741549,
+        "frozen_reference_view": "energy_union",
+        "frozen_source_view": "FL",
+        "frozen_band": "low_mid",
+        "strict_full_pcm_support_independent": false
+      }
+    }
+  ],
+  "spectral_physical_support_audit": {
+    "sample_rate_hz": 12000,
+    "stft_size_samples": 512,
+    "stft_support_sec": 0.042666666666666665,
+    "feature_hop_sec": 0.01,
+    "trend_frames": 101,
+    "trend_each_side_sec": 0.5,
+    "correlation_template_sec": 0.6,
+    "declared_local_context_sec": 6.0,
+    "adjacent_train_hold_center_spacing_sec": 0.75,
+    "source_score_example": {
+      "train_center_sec": 13.75,
+      "hold_center_sec": 14.5,
+      "train_physical_support_sec": [
+        12.93,
+        14.572666666666668
+      ],
+      "hold_physical_support_sec": [
+        13.68,
+        15.322666666666668
+      ],
+      "physical_overlap_sec": 0.8926666666666687
+    },
+    "reference_search_radius_sec": 0.25,
+    "reference_local_search_extra_support_sec": 0.5,
+    "preprocessing_statistics": {
+      "source_transform_fit_on_entire_query_context_including_hold_regions": true,
+      "scale_fit_uses_region_center_plusminus_sec": 3.0,
+      "physical_level_and_duplicate_decisions_use_entire_query_context": true,
+      "log_floor_uses_prepared_context_plusminus_margin_sec": 1.0,
+      "actual_output_uses_original_frozen_scale_and_floor": true
+    },
+    "verdict": "INTERNAL_HELDOUT_CORRELATION_NOT_STRICT_PHYSICAL_RAW_DISJOINTNESS",
+    "interpretation": "The five CONFIRMED statuses remain useful coarse diagnostic observations; they are not a new physically independent full-clock certificate.",
+    "fix_proposal": [
+      "Declare complete per-event PCM supports including STFT, interpolation, trend and reference search before choosing TRAIN/HOLD times.",
+      "Choose floor, band scales, duplicate/active views and feature-selection parameters using TRAIN-only source/ref material; freeze for HOLD and actual output.",
+      "Use a deterministic schedule with larger spacing, or change temporal preprocessing under independent validation; do not merely relabel6s as independent.",
+      "Treat coarse intervals as bounded evidence, not exact carrier-phase timestamps or permission for per-note warps."
+    ]
+  },
+  "source_hashes": [
+    {
+      "clip_id": "01",
+      "reference_sha256": "e4074b410c3dcc8124f586f23a9c48033d7742053e8addcbce7b6904c5f54c0e",
+      "source_sha256": "c4753310cd191acb22fe978856502fef7091ac1e0c4822a3f56238c78e2060ff",
+      "unchanged": true
+    },
+    {
+      "clip_id": "02",
+      "reference_sha256": "f039bd87cc339baeef92b9fd2151a9ae9a4ff10a8bac8c14f0381fbe6896fb8e",
+      "source_sha256": "b09f3cfc9a10da7973489220e17f90dc4521481b1b394edc6eee67796e93f646",
+      "unchanged": true
+    },
+    {
+      "clip_id": "03",
+      "reference_sha256": "f8be432129105338babd8a975b7a8eee6c4a3b97d0a37a9941576bbd5dcbdbde",
+      "source_sha256": "6597d462bb1d7094b4e005cdb968d43dc80eeebb73d8b83ffe2d97a01f735c4f",
+      "unchanged": true
+    }
+  ],
+  "controls_passed": 3,
+  "source_files_modified": false,
+  "audio_included": false,
+  "source_only": true,
+  "output_map_consulted": false,
+  "full_track_clock_verified": false,
+  "phase_point_verified": false,
+  "render_authorized": false,
+  "joint_envelope_research": {
+    "results": [
+      {
+        "name": "clip_01",
+        "status": "UNRESOLVED_OR_REJECTED",
+        "clock": {
+          "rate": 0.999,
+          "offset_at_pivot": -0.012499999999999997,
+          "pivot": 15.0,
+          "local_intercept": 0.002500000000000016,
+          "absolute_intercept": 0.18150000000000016,
+          "mapping": "reference_local = target_local + offset_at_pivot + (rate-1)*(target_local-pivot)"
+        },
+        "selected_views": {
+          "reference": "energy_union",
+          "target": "FL"
+        },
+        "train_mean": 0.5603603251278401,
+        "hold_frozen_mean": 0.5536852568387984,
+        "train_rival_margin": 0.08437561467289945,
+        "hold_rival_margin": 0.03023007735610006,
+        "train_likelihood_mapping_span_sec": [
+          0.014000000000000009,
+          0.009999999999999998,
+          0.013000000000000001,
+          0.019000000000000006,
+          0.011000000000000006,
+          0.009999999999999998,
+          0.016000000000000004,
+          0.02200000000000001
+        ],
+        "rate_feasible_after_disjoint_local_strip_constraint": [
+          0.977,
+          1.023
+        ],
+        "uncertainty": "20-40 ms default coarse timing floor; likelihood spans are not confidence intervals or sample-accurate clock proof.",
+        "render_authorized": false,
+        "raw_clock_proven": false
+      },
+      {
+        "name": "clip_02",
+        "status": "FROZEN_ENVELOPE_CLOCK_SUPPORTED",
+        "clock": {
+          "rate": 0.998,
+          "offset_at_pivot": 1.6375,
+          "pivot": 15.0,
+          "local_intercept": 1.6675,
+          "absolute_intercept": 10.485500000000007,
+          "mapping": "reference_local = target_local + offset_at_pivot + (rate-1)*(target_local-pivot)"
+        },
+        "selected_views": {
+          "reference": "FC",
+          "target": "FL"
+        },
+        "train_mean": 0.6799447901546956,
+        "hold_frozen_mean": 0.8170901536941528,
+        "train_rival_margin": 0.15048561599105148,
+        "hold_rival_margin": 0.11173579320310767,
+        "train_likelihood_mapping_span_sec": [
+          0.0075,
+          0.0075,
+          0.0075,
+          0.0075,
+          0.0075,
+          0.0075,
+          0.0075,
+          0.0075
+        ],
+        "rate_feasible_after_disjoint_local_strip_constraint": [
+          0.977,
+          1.023
+        ],
+        "uncertainty": "20-40 ms default coarse timing floor; likelihood spans are not confidence intervals or sample-accurate clock proof.",
+        "render_authorized": false,
+        "raw_clock_proven": false
+      },
+      {
+        "name": "clip_03",
+        "status": "UNRESOLVED_OR_REJECTED",
+        "clock": {
+          "rate": 1.0,
+          "offset_at_pivot": 0.91,
+          "pivot": 15.0,
+          "local_intercept": 0.91,
+          "absolute_intercept": 0.91,
+          "mapping": "reference_local = target_local + offset_at_pivot + (rate-1)*(target_local-pivot)"
+        },
+        "selected_views": {
+          "reference": "energy_union",
+          "target": "FL"
+        },
+        "train_mean": 0.5969447866082188,
+        "hold_frozen_mean": 0.529301308095455,
+        "train_rival_margin": 0.006028620898723358,
+        "hold_rival_margin": -0.12208688408136481,
+        "train_likelihood_mapping_span_sec": [
+          0.06200000000000002,
+          0.044000000000000004,
+          0.02599999999999999,
+          0.016500000000001007,
+          0.05300000000000001,
+          0.034999999999999996,
+          0.018000000000000654,
+          0.02350000000000003
+        ],
+        "rate_feasible_after_disjoint_local_strip_constraint": [
+          0.977,
+          1.023
+        ],
+        "uncertainty": "20-40 ms default coarse timing floor; likelihood spans are not confidence intervals or sample-accurate clock proof.",
+        "render_authorized": false,
+        "raw_clock_proven": false
+      },
+      {
+        "name": "silence",
+        "status": "NO_ACTIVE_TRAIN_SIGNAL",
+        "render_authorized": false,
+        "raw_clock_proven": false
+      },
+      {
+        "name": "steady_tone",
+        "status": "UNRESOLVED_OR_REJECTED",
+        "clock": {
+          "rate": 0.977,
+          "offset_at_pivot": 0.0275,
+          "pivot": 15.0,
+          "local_intercept": 0.37250000000000033,
+          "absolute_intercept": 0.37250000000000033,
+          "mapping": "reference_local = target_local + offset_at_pivot + (rate-1)*(target_local-pivot)"
+        },
+        "selected_views": {
+          "reference": "FL",
+          "target": "FL"
+        },
+        "train_mean": -1.0,
+        "hold_frozen_mean": -1.0,
+        "train_rival_margin": 0.0,
+        "hold_rival_margin": 0.0,
+        "train_likelihood_mapping_span_sec": [
+          0.5000000000000003,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5000000000000004
+        ],
+        "rate_feasible_after_disjoint_local_strip_constraint": [
+          0.977,
+          1.023
+        ],
+        "uncertainty": "20-40 ms default coarse timing floor; likelihood spans are not confidence intervals or sample-accurate clock proof.",
+        "render_authorized": false,
+        "raw_clock_proven": false
+      },
+      {
+        "name": "repeated_motif_200ms",
+        "status": "UNRESOLVED_OR_REJECTED",
+        "clock": {
+          "rate": 1.0,
+          "offset_at_pivot": -0.03,
+          "pivot": 15.0,
+          "local_intercept": -0.03,
+          "absolute_intercept": -0.03,
+          "mapping": "reference_local = target_local + offset_at_pivot + (rate-1)*(target_local-pivot)"
+        },
+        "selected_views": {
+          "reference": "energy_union",
+          "target": "FL"
+        },
+        "train_mean": 0.9936048984527588,
+        "hold_frozen_mean": 0.9936048984527588,
+        "train_rival_margin": 0.0,
+        "hold_rival_margin": 0.0,
+        "train_likelihood_mapping_span_sec": [
+          0.405,
+          0.405,
+          0.405,
+          0.405,
+          0.405,
+          0.405,
+          0.405,
+          0.405
+        ],
+        "rate_feasible_after_disjoint_local_strip_constraint": [
+          0.977,
+          1.023
+        ],
+        "uncertainty": "20-40 ms default coarse timing floor; likelihood spans are not confidence intervals or sample-accurate clock proof.",
+        "render_authorized": false,
+        "raw_clock_proven": false
+      },
+      {
+        "name": "unrelated",
+        "status": "UNRESOLVED_OR_REJECTED",
+        "clock": {
+          "rate": 0.995,
+          "offset_at_pivot": -0.095,
+          "pivot": 15.0,
+          "local_intercept": -0.019999999999999934,
+          "absolute_intercept": -0.019999999999999934,
+          "mapping": "reference_local = target_local + offset_at_pivot + (rate-1)*(target_local-pivot)"
+        },
+        "selected_views": {
+          "reference": "FL",
+          "target": "FL"
+        },
+        "train_mean": 0.1509794127196073,
+        "hold_frozen_mean": 0.04747659619897604,
+        "train_rival_margin": 0.00162694230675689,
+        "hold_rival_margin": -0.14976221602410072,
+        "train_likelihood_mapping_span_sec": [
+          0.11000000000000008,
+          0.07600000000000001,
+          0.09750000000000003,
+          0.15100000000000008,
+          0.08600000000000003,
+          0.08499999999999999,
+          0.12400000000000005,
+          0.1800000000000001
+        ],
+        "rate_feasible_after_disjoint_local_strip_constraint": [
+          0.977,
+          1.023
+        ],
+        "uncertainty": "20-40 ms default coarse timing floor; likelihood spans are not confidence intervals or sample-accurate clock proof.",
+        "render_authorized": false,
+        "raw_clock_proven": false
+      }
+    ],
+    "protocol": {
+      "width": 0.6,
+      "search_halfwidth": 0.25,
+      "train": [
+        6.0,
+        12.0,
+        18.0,
+        24.0
+      ],
+      "hold": [
+        9.0,
+        15.0,
+        21.0,
+        27.0
+      ],
+      "rate_requested": [
+        0.92,
+        1.08
+      ],
+      "rate_step": 0.001,
+      "intercept_step": 0.0025,
+      "local_delay_step": 0.005,
+      "min_mean": 0.45,
+      "min_hold_margin": 0.06,
+      "rival_distance": 0.04,
+      "likelihood_drop": 0.02
+    },
+    "full_track_render_authorized": false,
+    "hold_mutation_audit": {
+      "status": "PASS",
+      "clip": "02",
+      "mutations": "independent REF and TARGET HOLD PCM noise replacement",
+      "footprints": {
+        "reference_train": [
+          [
+            6.534666666666666,
+            8.745333333333333
+          ],
+          [
+            12.534666666666666,
+            14.745333333333335
+          ],
+          [
+            18.534666666666666,
+            20.745333333333335
+          ],
+          [
+            24.534666666666666,
+            26.745333333333335
+          ]
+        ],
+        "reference_hold": [
+          [
+            9.534666666666666,
+            11.745333333333335
+          ],
+          [
+            15.534666666666666,
+            17.745333333333335
+          ],
+          [
+            21.534666666666666,
+            23.745333333333335
+          ],
+          [
+            27.534666666666666,
+            29.745333333333335
+          ]
+        ],
+        "target_train": [
+          [
+            5.168666666666667,
+            6.831333333333333
+          ],
+          [
+            11.168666666666667,
+            12.831333333333333
+          ],
+          [
+            17.168666666666667,
+            18.831333333333333
+          ],
+          [
+            23.168666666666667,
+            24.831333333333333
+          ]
+        ],
+        "target_hold": [
+          [
+            8.168666666666667,
+            9.831333333333333
+          ],
+          [
+            14.168666666666667,
+            15.831333333333333
+          ],
+          [
+            20.168666666666667,
+            21.831333333333333
+          ],
+          [
+            26.168666666666667,
+            27.831333333333333
+          ]
+        ],
+        "reference_halfwidth": 1.1053333333333335,
+        "target_halfwidth": 0.8313333333333334,
+        "reference_roles_disjoint": true,
+        "target_roles_disjoint": true
+      },
+      "baseline_train_fit": {
+        "grid_index": [
+          21,
+          99,
+          2,
+          0
+        ],
+        "rate": 0.998,
+        "intercept_correction": -0.0025,
+        "train_mean": 0.6799447901546956
+      },
+      "cases": [
+        {
+          "mutated_role": "reference",
+          "noise_seed": 92712,
+          "replaced_sample_frames": 106114,
+          "normalization_exactly_equal": true,
+          "kept_views_exactly_equal": true,
+          "normalization_numerically_equal": true,
+          "scale_max_abs_difference": 0.0,
+          "prepared_train_values_max_abs_difference": 0.0,
+          "train_curves_max_abs_difference": 0.0,
+          "selected_train_fit_exactly_equal": true,
+          "fit": {
+            "grid_index": [
+              21,
+              99,
+              2,
+              0
+            ],
+            "rate": 0.998,
+            "intercept_correction": -0.0025,
+            "train_mean": 0.6799447901546956
+          }
+        },
+        {
+          "mutated_role": "target",
+          "noise_seed": 92713,
+          "replaced_sample_frames": 79808,
+          "normalization_exactly_equal": true,
+          "kept_views_exactly_equal": true,
+          "normalization_numerically_equal": true,
+          "scale_max_abs_difference": 0.0,
+          "prepared_train_values_max_abs_difference": 0.0,
+          "train_curves_max_abs_difference": 0.0,
+          "selected_train_fit_exactly_equal": true,
+          "fit": {
+            "grid_index": [
+              21,
+              99,
+              2,
+              0
+            ],
+            "rate": 0.998,
+            "intercept_correction": -0.0025,
+            "train_mean": 0.6799447901546956
+          }
+        }
+      ],
+      "equality_requirement": "exact normalization, prepared TRAIN values, kept views, stored float32 TRAIN curves, and selected global fit; no tolerance used for PASS",
+      "elapsed_seconds": 8.112107038497925
+    }
+  }
+}

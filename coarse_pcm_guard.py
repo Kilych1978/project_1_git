@@ -13,6 +13,7 @@ import numpy as np
 from pcm_core.config import Settings
 from pcm_core.micro import measure
 from pcm_core.model import TimeMap
+from coarse_evidence import compile_native_clock, mapped_source_offset
 
 
 class PCMProtectedEvidence:
@@ -63,12 +64,15 @@ class PCMProtectedEvidence:
 
     def validate(self, sync_map, target_duration, progress=None, interval_sec=None):
         interval = max(1., float(interval_sec or 60.))
+        reference, target = self._pcm()
+        native_mapping = compile_native_clock(sync_map,
+            source_duration=len(target)/self.settings.analysis_rate,
+            reference_duration=len(reference)/self.settings.analysis_rate)
         rows = self.evidence.validate(sync_map, target_duration, progress, interval_sec=interval)
         if self.global_clock is not None:
             for row in rows:
                 if row.get('feature_backend'):
                     row['coarse_global_clock'] = dict(self.global_clock)
-        reference, target = self._pcm()
         duration = min(len(reference), len(target)) / self.settings.analysis_rate
         # Half-step reference probes differ from the spectral validation grid.
         times = np.arange(max(1., interval/2), duration-1., interval)
@@ -79,9 +83,12 @@ class PCMProtectedEvidence:
             before = float(baseline['correction_sec'])
             score = float(baseline['score'])
             reference_time = float(time) + before
-            predicted = float(np.interp(time, sync_map['target_time'], sync_map['offset']))
-            lost = False
-            if self._source is None:
+            predicted = mapped_source_offset(sync_map,time,native_mapping=native_mapping)
+            omitted = bool('native_clock_plan' in sync_map and predicted is None)
+            lost = omitted
+            if omitted:
+                after = after_score = error = None
+            elif self._source is None:
                 after, after_score = before, score
                 error = abs(before-predicted)
             elif self._actual is None:
@@ -100,8 +107,10 @@ class PCMProtectedEvidence:
                     error = abs(after)
             status = 'UNRESOLVED' if lost else ('CONFIRMED_MAP' if error <= .020 else 'CONFIRMED_DISCREPANCY')
             row = {'target_time': float(time), 'reference_time': reference_time,
+                   'source_event_time':float(time),'source_event_known':True,
                    'comparison_key': f'pcm:{float(time):.9f}',
-                   'predicted_offset': predicted if self._source is None else 0.,
+                   'predicted_offset': None if omitted else (predicted if self._source is None else 0.),
+                   'source_map_offset':predicted,
                    'before_offset': before, 'before_selected_offset': before,
                    'before_correlation': score, 'before_selected_correlation': score,
                    'before_bidirectional_offset': before,
@@ -119,6 +128,9 @@ class PCMProtectedEvidence:
                    'feature_backend': False, 'uncertainty_sec': self.settings.raw_consensus,
                    'before_uncertainty_sec': self.settings.raw_consensus,
                    'feature_verification_lost': lost,
+                   'feature_map_event_omitted':omitted,
+                   'feature_exact_source_plan':'native_clock_plan' in sync_map,
+                   'feature_reason':'KNOWN_SOURCE_EVENT_OMITTED_BY_EXACT_CLOCK_PLAN' if omitted else '',
                    'before_estimator': 'independent_first_channel_pcm',
                    'after_estimator': 'actual_first_channel_pcm' if self._source is not None else 'mapped_pcm_event'}
             rows.append(row)

@@ -490,11 +490,30 @@ def assess_safe_validation(
     worsened_points = []
     improved_points = []
     unchanged_points = []
+    verification_lost_points = []
 
     for result in validation_results:
         target_time = result.get("target_time")
         before = result.get("before_error")
         after = result.get("after_error")
+
+        # Missing AFTER evidence is not an unchanged event. In particular an
+        # exact edit may omit a previously identified SOURCE event, leaving no
+        # numerical after_error at all. It must veto this candidate before the
+        # generic None/unknown handling below, even inside a legacy quarantine.
+        if (result.get("source_event_known") is True
+                and (result.get("feature_verification_lost") is True
+                     or result.get("feature_map_event_omitted") is True)):
+            verification_lost_points.append({
+                "target_time": target_time,
+                "source_event_time": result.get("source_event_time", target_time),
+                "before_error": before,
+                "after_error": None,
+                "verification_lost": True,
+                "source_event_omitted": result.get("feature_map_event_omitted") is True,
+                "reason": result.get("feature_reason", "Known source correspondence was lost."),
+            })
+            continue
 
         if target_time is None or before is None or after is None:
             continue
@@ -524,9 +543,10 @@ def assess_safe_validation(
         else:
             unchanged_points.append(record)
 
-    total_considered = len(worsened_points) + len(improved_points) + len(unchanged_points)
+    total_considered = (len(worsened_points) + len(improved_points)
+                        + len(unchanged_points) + len(verification_lost_points))
     total_examined = total_considered + len(excluded_points)
-    passed = len(worsened_points) == 0
+    passed = not worsened_points and not verification_lost_points
 
     if not excluded_points:
         if passed and improved_points:
@@ -562,6 +582,12 @@ def assess_safe_validation(
                 "dense independent validation point."
             )
 
+    if verification_lost_points:
+        reason = (
+            "SAFE MAP loses at least one independently identified source event; "
+            "missing AFTER evidence cannot certify non-regression."
+        )
+
     return {
         "passed": bool(passed),
         "reason": reason,
@@ -575,6 +601,8 @@ def assess_safe_validation(
         "improved_points": improved_points,
         "unchanged_points": unchanged_points,
         "excluded_points": excluded_points,
+        "verification_lost_count": len(verification_lost_points),
+        "verification_lost_points": verification_lost_points,
         "max_worsening_sec": max(
             (item["delta"] for item in worsened_points),
             default=0.0,
@@ -1057,10 +1085,10 @@ def save_dense_safety_validation_csv(
             safe_after = safe.get("after_error")
             writer.writerow([
                 f"{t:.3f}",
-                f"{float(item.get('predicted_offset', 0.0)):.6f}",
+                "" if item.get('predicted_offset') is None else f"{float(item['predicted_offset']):.6f}",
                 "" if cand_after is None else f"{float(cand_after):.6f}",
                 item.get("bidir_status", ""),
-                f"{float(safe.get('predicted_offset', 0.0)):.6f}",
+                "" if safe.get('predicted_offset') is None else f"{float(safe['predicted_offset']):.6f}",
                 "" if safe_after is None else f"{float(safe_after):.6f}",
                 safe.get("bidir_status", ""),
                 "" if before is None else f"{float(before):.6f}",

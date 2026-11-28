@@ -595,13 +595,25 @@ def _percent_text(value):
     return f"{float(value):.2f}%"
 
 
+def _map_offset_summary(sync_map):
+    """Clock geometry only; nominal display arrays cannot redefine an edit."""
+    import numpy as np
+    if 'native_clock_plan' in sync_map:
+        from clock_plan import time_map_from_clock_plan
+        mapping = time_map_from_clock_plan(sync_map['native_clock_plan'])
+        offsets = np.array([value for piece in mapping.pieces
+                            for value in (piece.reference[0]-piece.target[0],
+                                          piece.reference[-1]-piece.target[-1])])
+    else:
+        offsets = np.asarray(sync_map['offset'], dtype=np.float64)
+    return (float(np.max(np.abs(offsets))) if offsets.size else 0.,
+            float(offsets[0]) if offsets.size else 0.,
+            float(offsets[-1]) if offsets.size else 0.)
+
+
 def save_sync_effectiveness_report(output_dir, selected, validation_metrics, final_sync_map):
     """Human-readable summary before APPLY."""
-    import numpy as np
-    offsets = np.asarray(final_sync_map["offset"], dtype=np.float64)
-    max_abs_offset = float(np.max(np.abs(offsets))) if offsets.size else 0.0
-    start_offset = float(offsets[0]) if offsets.size else 0.0
-    end_offset = float(offsets[-1]) if offsets.size else 0.0
+    max_abs_offset, start_offset, end_offset = _map_offset_summary(final_sync_map)
 
     path = output_dir / "SYNC_EFFECTIVENESS_REPORT.txt"
     with path.open("w", encoding="utf-8") as file:
@@ -612,6 +624,8 @@ def save_sync_effectiveness_report(output_dir, selected, validation_metrics, fin
         file.write(f"Start map offset: {start_offset:+.6f} s\n")
         file.write(f"End map offset: {end_offset:+.6f} s\n")
         file.write(f"Maximum absolute map correction: {max_abs_offset:.6f} s\n\n")
+        if 'native_clock_plan' in final_sync_map:
+            file.write('Offsets describe exact Piece geometric limits; source event membership is half-open.\n\n')
         file.write("INDEPENDENT VALIDATION BEFORE APPLY\n")
         file.write(f"Mean error: {validation_metrics.get('before_mean_error')} s\n")
         file.write(f"Median error: {validation_metrics.get('before_median_error')} s\n")
@@ -645,9 +659,7 @@ def save_sync_effectiveness_report(output_dir, selected, validation_metrics, fin
 
 
 def prompt_before_apply(selected, final_sync_map, validation_metrics, codec_plan, guard_report=None):
-    import numpy as np
-    offsets = np.asarray(final_sync_map["offset"], dtype=np.float64)
-    max_abs_offset = float(np.max(np.abs(offsets))) if offsets.size else 0.0
+    max_abs_offset, start_offset, end_offset = _map_offset_summary(final_sync_map)
     practical = (
         max_abs_offset <= 0.020
         and (validation_metrics.get("before_mean_error") is None or validation_metrics.get("before_mean_error") <= 0.020)
@@ -679,8 +691,8 @@ def prompt_before_apply(selected, final_sync_map, validation_metrics, codec_plan
     else:
         print("Обнаружен измеримый рассинхрон, карта предлагает временную коррекцию.")
     print(f"Максимальная коррекция карты : {max_abs_offset * 1000.0:.1f} мс")
-    print(f"Начальный offset             : {float(offsets[0]) if offsets.size else 0.0:+.6f} s")
-    print(f"Конечный offset              : {float(offsets[-1]) if offsets.size else 0.0:+.6f} s")
+    print(f"Начальный offset             : {start_offset:+.6f} s")
+    print(f"Конечный offset              : {end_offset:+.6f} s")
     print(f"Исходная средняя ошибка      : {validation_metrics.get('before_mean_error')} s")
     print(f"После карты средняя ошибка   : {validation_metrics.get('after_mean_error')} s")
     print(f"Исходная точность ±50 ms     : {_percent_text(validation_metrics.get('before_within_50ms_percent'))}")

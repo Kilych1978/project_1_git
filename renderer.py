@@ -252,6 +252,9 @@ def build_render_segments(apply_map):
     прямой, а затем сегмент получает один atempo коэффициент.
     """
 
+    if 'native_clock_plan' in apply_map:
+        raise ValueError('Exact native Piece-план нельзя передавать сегментированному renderer; используйте native renderer.')
+
     import numpy as np
 
     target = np.asarray(apply_map["target_time"], dtype=np.float64)
@@ -479,6 +482,8 @@ def render_target_with_sync_map(
     DTS-HD/MA и неподдерживаемые encoder'ом исходные кодеки автоматически
     переходят в PCM WAV/RF64 вместо unsafe lossy downgrade.
     """
+    if 'native_clock_plan' in apply_map:
+        raise ValueError('Exact native Piece-план нельзя передавать сегментированному renderer; используйте native renderer.')
     progress.stage("ПРИМЕНЕНИЕ ФИНАЛЬНОЙ КАРТЫ", 0.0)
 
     codec_plan = codec_plan or _get_render_codec_plan(selected.target)
