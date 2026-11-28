@@ -1,0 +1,385 @@
+{
+  "schema": 1,
+  "source_only": true,
+  "source_files_modified": false,
+  "audio_included": false,
+  "render_authorized": false,
+  "full_track_verified": false,
+  "onset_prototype_results": [
+    {
+      "name": "clip_01",
+      "status": "UNRESOLVED_OR_REJECTED",
+      "clock": {
+        "rate": 0.9992,
+        "offset_at_pivot": -0.008,
+        "pivot": 15.0,
+        "local_intercept": 0.0040000000000003436,
+        "absolute_intercept": 0.14720000000000444,
+        "mapping": "reference_local = rate*target_local + local_intercept"
+      },
+      "selected": {
+        "reference_channel": "FL",
+        "target_channel": 0,
+        "bands": [
+          2
+        ]
+      },
+      "train_mean": 0.5426067698963368,
+      "hold_mean": 0.3502567778651547,
+      "train_rival_margin": 0.20010262727737427,
+      "hold_rival_margin": -0.10094475746154785,
+      "gates": {
+        "train_mean": true,
+        "hold_mean": false,
+        "train_windows": true,
+        "hold_windows": false,
+        "train_margin": true,
+        "hold_margin": false,
+        "train_span": true
+      },
+      "timing_uncertainty": "At least +/-12ms feature timing uncertainty; spans are score neighborhoods, not calibrated confidence intervals. No waveform/sample-accurate proof."
+    },
+    {
+      "name": "clip_02",
+      "status": "FROZEN_ONSET_CLOCK_SUPPORTED",
+      "clock": {
+        "rate": 0.9982,
+        "offset_at_pivot": 1.642,
+        "pivot": 15.0,
+        "local_intercept": 1.6690000000000003,
+        "absolute_intercept": 9.605200000000105,
+        "mapping": "reference_local = rate*target_local + local_intercept"
+      },
+      "selected": {
+        "reference_channel": "FC",
+        "target_channel": 0,
+        "bands": [
+          3
+        ]
+      },
+      "train_mean": 0.6996003404599557,
+      "hold_mean": 0.6815859332192753,
+      "train_rival_margin": 0.2901608943939209,
+      "hold_rival_margin": 0.11681914329528809,
+      "gates": {
+        "train_mean": true,
+        "hold_mean": true,
+        "train_windows": true,
+        "hold_windows": true,
+        "train_margin": true,
+        "hold_margin": true,
+        "train_span": true
+      },
+      "timing_uncertainty": "At least +/-12ms feature timing uncertainty; spans are score neighborhoods, not calibrated confidence intervals. No waveform/sample-accurate proof."
+    },
+    {
+      "name": "clip_03",
+      "status": "FROZEN_ONSET_CLOCK_SUPPORTED",
+      "clock": {
+        "rate": 0.9992,
+        "offset_at_pivot": 0.874,
+        "pivot": 15.0,
+        "local_intercept": 0.8860000000000003,
+        "absolute_intercept": 4.701200000000109,
+        "mapping": "reference_local = rate*target_local + local_intercept"
+      },
+      "selected": {
+        "reference_channel": "FC",
+        "target_channel": 0,
+        "bands": [
+          3
+        ]
+      },
+      "train_mean": 0.8458868132382554,
+      "hold_mean": 0.7234806208620698,
+      "train_rival_margin": 0.26375436782836914,
+      "hold_rival_margin": 0.11996859312057495,
+      "gates": {
+        "train_mean": true,
+        "hold_mean": true,
+        "train_windows": true,
+        "hold_windows": true,
+        "train_margin": true,
+        "hold_margin": true,
+        "train_span": true
+      },
+      "timing_uncertainty": "At least +/-12ms feature timing uncertainty; spans are score neighborhoods, not calibrated confidence intervals. No waveform/sample-accurate proof."
+    }
+  ],
+  "energy_edge_audit": [
+    {
+      "label": "01",
+      "frozen_candidate": {
+        "channel": "FL",
+        "band_Hz": [
+          1600,
+          3500
+        ],
+        "scale_s": 0.025,
+        "lag_at_ref15_s": -0.008,
+        "lag_slope": -0.0009000000000000001,
+        "train_mean_ncc": 0.7195378448448905,
+        "hold_mean_frozen_ncc": 0.6133368084723414
+      },
+      "meaning": "All plausible sets are descriptive NCC-drop sets, not statistical timing confidence intervals. Per-window sets include +/-1ms feature-grid cell width. No carrier phase was used.",
+      "held_best_global_affine": {
+        "lag_at_ref15_s": -0.008,
+        "slope": -0.001,
+        "hold_mean_ncc": 0.6161463432853707
+      },
+      "all_global_maps_within_drop05_of_best_mean": {
+        "count": 63,
+        "ranges": {
+          "lag_at_ref15_s": [
+            -0.011999999999999997,
+            -0.005999999999999998
+          ],
+          "lag_slope": [
+            -0.002,
+            -0.0002
+          ]
+        }
+      },
+      "global_maps_simultaneously_within_drop05_of_each_window_best": {
+        "count": 0,
+        "ranges": null
+      },
+      "hold_delay_union_sets": [
+        {
+          "ref_center_s": 9.0,
+          "all_intervals_s": [
+            [
+              -0.006999999999999998,
+              0.001
+            ]
+          ],
+          "frozen_pred_lag_s": -0.0026,
+          "frozen_pred_inside_interval": true
+        },
+        {
+          "ref_center_s": 15.0,
+          "all_intervals_s": [
+            [
+              -0.012999999999999998,
+              -0.004999999999999998
+            ]
+          ],
+          "frozen_pred_lag_s": -0.008,
+          "frozen_pred_inside_interval": true
+        },
+        {
+          "ref_center_s": 21.0,
+          "all_intervals_s": [
+            [
+              -0.015,
+              -0.0029999999999999966
+            ]
+          ],
+          "frozen_pred_lag_s": -0.0134,
+          "frozen_pred_inside_interval": true
+        },
+        {
+          "ref_center_s": 27.0,
+          "all_intervals_s": [
+            [
+              -0.041,
+              -0.031
+            ]
+          ],
+          "frozen_pred_lag_s": -0.0188,
+          "frozen_pred_inside_interval": false
+        }
+      ]
+    },
+    {
+      "label": "02",
+      "frozen_candidate": {
+        "channel": "FC",
+        "band_Hz": [
+          1600,
+          3500
+        ],
+        "scale_s": 0.025,
+        "lag_at_ref15_s": 1.642,
+        "lag_slope": -0.0018000000000000002,
+        "train_mean_ncc": 0.8946455969580376,
+        "hold_mean_frozen_ncc": 0.8710311755159454
+      },
+      "meaning": "All plausible sets are descriptive NCC-drop sets, not statistical timing confidence intervals. Per-window sets include +/-1ms feature-grid cell width. No carrier phase was used.",
+      "held_best_global_affine": {
+        "lag_at_ref15_s": 1.644,
+        "slope": -0.0017000000000000001,
+        "hold_mean_ncc": 0.906923367019019
+      },
+      "all_global_maps_within_drop05_of_best_mean": {
+        "count": 32,
+        "ranges": {
+          "lag_at_ref15_s": [
+            1.64,
+            1.648
+          ],
+          "lag_slope": [
+            -0.0022,
+            -0.0012000000000000001
+          ]
+        }
+      },
+      "global_maps_simultaneously_within_drop05_of_each_window_best": {
+        "count": 1,
+        "ranges": {
+          "lag_at_ref15_s": [
+            1.644,
+            1.644
+          ],
+          "lag_slope": [
+            -0.0017000000000000001,
+            -0.0017000000000000001
+          ]
+        }
+      },
+      "hold_delay_union_sets": [
+        {
+          "ref_center_s": 9.0,
+          "all_intervals_s": [
+            [
+              1.653,
+              1.6589999999999998
+            ]
+          ],
+          "frozen_pred_lag_s": 1.6527999999999998,
+          "frozen_pred_inside_interval": false
+        },
+        {
+          "ref_center_s": 15.0,
+          "all_intervals_s": [
+            [
+              1.635,
+              1.6529999999999998
+            ]
+          ],
+          "frozen_pred_lag_s": 1.642,
+          "frozen_pred_inside_interval": true
+        },
+        {
+          "ref_center_s": 21.0,
+          "all_intervals_s": [
+            [
+              1.625,
+              1.6329999999999998
+            ]
+          ],
+          "frozen_pred_lag_s": 1.6312,
+          "frozen_pred_inside_interval": true
+        },
+        {
+          "ref_center_s": 27.0,
+          "all_intervals_s": [
+            [
+              1.623,
+              1.6269999999999998
+            ]
+          ],
+          "frozen_pred_lag_s": 1.6203999999999998,
+          "frozen_pred_inside_interval": false
+        }
+      ]
+    },
+    {
+      "label": "03",
+      "frozen_candidate": {
+        "channel": "FC",
+        "band_Hz": [
+          3500,
+          5500
+        ],
+        "scale_s": 0.025,
+        "lag_at_ref15_s": 0.876,
+        "lag_slope": -0.0009000000000000001,
+        "train_mean_ncc": 0.6618058368793163,
+        "hold_mean_frozen_ncc": 0.7706890753623588
+      },
+      "meaning": "All plausible sets are descriptive NCC-drop sets, not statistical timing confidence intervals. Per-window sets include +/-1ms feature-grid cell width. No carrier phase was used.",
+      "held_best_global_affine": {
+        "lag_at_ref15_s": 0.876,
+        "slope": -0.001,
+        "hold_mean_ncc": 0.7734975865691993
+      },
+      "all_global_maps_within_drop05_of_best_mean": {
+        "count": 11,
+        "ranges": {
+          "lag_at_ref15_s": [
+            0.874,
+            0.876
+          ],
+          "lag_slope": [
+            -0.0012000000000000001,
+            -0.0006000000000000001
+          ]
+        }
+      },
+      "global_maps_simultaneously_within_drop05_of_each_window_best": {
+        "count": 4,
+        "ranges": {
+          "lag_at_ref15_s": [
+            0.876,
+            0.876
+          ],
+          "lag_slope": [
+            -0.0011,
+            -0.0008
+          ]
+        }
+      },
+      "hold_delay_union_sets": [
+        {
+          "ref_center_s": 9.0,
+          "all_intervals_s": [
+            [
+              0.879,
+              0.883
+            ]
+          ],
+          "frozen_pred_lag_s": 0.8814,
+          "frozen_pred_inside_interval": true
+        },
+        {
+          "ref_center_s": 15.0,
+          "all_intervals_s": [
+            [
+              0.875,
+              0.877
+            ]
+          ],
+          "frozen_pred_lag_s": 0.876,
+          "frozen_pred_inside_interval": true
+        },
+        {
+          "ref_center_s": 21.0,
+          "all_intervals_s": [
+            [
+              0.869,
+              0.873
+            ]
+          ],
+          "frozen_pred_lag_s": 0.8706,
+          "frozen_pred_inside_interval": true
+        },
+        {
+          "ref_center_s": 27.0,
+          "all_intervals_s": [
+            [
+              0.859,
+              0.867
+            ]
+          ],
+          "frozen_pred_lag_s": 0.8652,
+          "frozen_pred_inside_interval": true
+        }
+      ]
+    }
+  ],
+  "clock_conventions": {
+    "onset": "reference = rate*source+intercept",
+    "energy": "source = reference - (d15+slope*(reference-15))"
+  }
+}

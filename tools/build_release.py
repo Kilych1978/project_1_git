@@ -9,7 +9,7 @@ NAME = 'Universal_Audio_Waveform_Sync_modular_v6.9.18-dev'
 
 
 def main():
-    allowed = {'.py', '.md', '.txt', '.cmd', '.json', '.csv', '.jpg', '.sha256'}
+    allowed = {'.py', '.md', '.txt', '.cmd', '.json', '.csv', '.jpg', '.png', '.sha256'}
     files = []
     for path in ROOT.rglob('*'):
         relative = path.relative_to(ROOT)
