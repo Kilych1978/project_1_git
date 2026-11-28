@@ -317,28 +317,29 @@ def build_features_array(samples, sample_rate, channel_layout=None, directory=No
         raise
 
 
-def _notify(progress, done_seconds, total_seconds, complete=False):
+def _notify(progress, done_seconds, total_seconds, complete=False, message='Многополосный анализ звука'):
     if progress is None:
         return
     if callable(progress):
         progress(done_seconds, total_seconds)
     else:
         percent = 100.0 if complete else min(99.9, 100 * done_seconds / total_seconds) if total_seconds > 0 else 0.0
-        progress.update(percent, 'Многополосный анализ звука', done_seconds,
+        progress.update(percent, message, done_seconds,
                         total_seconds if total_seconds > 0 else None)
 
 
-def build_features_file(info: 'AudioInfo', directory, progress=None):
+def build_features_file(info: 'AudioInfo', directory, progress=None, *, role='Аудиодорожка'):
     """Decode the selected stream once to 12kHz f32 PCM with bounded memory.
 
     ``progress`` is either callback(done_seconds, total_seconds), with total=0
     if unavailable, or the project's Progress object. Duration is always the
     actual decoded sample count, never a DTS container duration estimate.
+    ``role`` labels terminal progress only; all channels are processed together.
     """
     channels = int(info.channels)
     if channels < 1:
         raise ValueError('The selected audio stream has no channels.')
-    _view_definitions(channels, info.channel_layout)
+    views, physical_channels, _ = _view_definitions(channels, info.channel_layout)
     path = Path(info.path)
     before = path.stat()
     folder = _new_directory(directory)
@@ -347,6 +348,16 @@ def build_features_file(info: 'AudioInfo', directory, progress=None):
     total = max(0.0, float(info.duration or 0.0))
     if not math.isfinite(total):
         total = 0.0
+    progress_label = f'{role} | все каналы: {channels}'
+    if progress is not None and not callable(progress):
+        stage = getattr(progress, 'stage', None)
+        if stage is not None:
+            stage(f'{role}: спектральный анализ всех каналов', 0.0)
+        print('Файл: ' + path.name, flush=True)
+        print('Каналы (' + str(channels) + '): ' + ', '.join(
+            f'{i + 1}={name}' for i, name in enumerate(physical_channels)), flush=True)
+        print(f'Расчёт всех каналов одновременно | представлений: {len(views)}'
+              f' | частотных полос: {len(_BAND_BINS)}', flush=True)
     command = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-i', str(path),
                '-map', f'0:{int(info.stream_index)}', '-vn', '-sn', '-dn', '-ar', str(SAMPLE_RATE),
                '-acodec', 'pcm_f32le', '-f', 'f32le', 'pipe:1']
@@ -382,7 +393,7 @@ def build_features_file(info: 'AudioInfo', directory, progress=None):
         writer = _Writer(folder)
         accumulator = _Accumulator(channels, info.channel_layout, writer)
         log = (folder / 'decode.log').open('wb')
-        _notify(progress, 0.0, total)
+        _notify(progress, 0.0, total, message=progress_label)
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=log, bufsize=0)
         reader = threading.Thread(target=read_stdout, daemon=True, name='coarse-feature-pcm-reader')
         reader.start()
@@ -406,7 +417,7 @@ def build_features_file(info: 'AudioInfo', directory, progress=None):
             if length:
                 accumulator.feed(np.frombuffer(raw[:length], dtype='<f4').reshape(-1, channels))
             remainder = raw[length:]
-            _notify(progress, accumulator.samples / SAMPLE_RATE, total)
+            _notify(progress, accumulator.samples / SAMPLE_RATE, total, message=progress_label)
         result = process.wait(timeout=10)
         if result != 0:
             log.flush()
@@ -423,7 +434,7 @@ def build_features_file(info: 'AudioInfo', directory, progress=None):
                                    'source_identity': {'path': str(path.resolve()), 'size_bytes': before.st_size,
                                                        'mtime_ns': before.st_mtime_ns},
                                    'source_stream_index': int(info.stream_index)})
-        _notify(progress, bank.duration, bank.duration, complete=True)
+        _notify(progress, bank.duration, bank.duration, complete=True, message=progress_label)
         return bank
     except BaseException:
         if writer is not None:

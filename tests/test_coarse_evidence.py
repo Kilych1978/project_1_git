@@ -98,6 +98,7 @@ class CoarseEvidenceTests(unittest.TestCase):
         baseline_by_reference = {row['reference_time']: row for row in baseline}
         for call in matcher.call_args_list:
             self.assertEqual(call.kwargs['frozen_views'], baseline_by_reference[call.args[2]]['frozen_selection'])
+            self.assertEqual(call.kwargs['frozen_normalization'], baseline_by_reference[call.args[2]]['feature_normalization'])
         self.assertIn('band', selected)
         self.assertEqual(rendered_row['target_time'], baseline_row['target_time'])
         self.assertEqual(rendered_row['comparison_key'], baseline_row['comparison_key'])
@@ -106,6 +107,19 @@ class CoarseEvidenceTests(unittest.TestCase):
         comparison = compare_rendered_against_original(baseline, rendered)
         self.assertTrue(comparison['passed'])
         self.assertGreater(comparison['improvement_count'], 0)
+
+    def test_actual_observer_does_not_recalculate_missing_source_normalization(self):
+        x = latent()
+        source = CoarseEvidence(bank(x, ['REF']), bank(x, ['TGT']))
+        original = source._observe(24.)
+        self.assertEqual(original['status'], 'CONFIRMED')
+        original['normalization'] = None  # Simulate an incomplete old cache.
+        actual = CoarseEvidence(source.reference_bank, source.target_bank, _source=source)
+        with patch('coarse_evidence.match_window', side_effect=AssertionError('No AFTER recalibration')):
+            row = actual._row(24., clock())
+        self.assertTrue(row['feature_verification_lost'])
+        self.assertIsNone(row['after_error'])
+        self.assertIn('normalization is missing', row['feature_reason'])
 
     def test_actual_identity_reuses_same_clock_without_numeric_regression(self):
         x = latent()

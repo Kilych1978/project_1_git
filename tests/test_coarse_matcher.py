@@ -1,5 +1,6 @@
 """Independent affine-envelope matcher tests, without movie-specific fixtures."""
 from types import SimpleNamespace
+import copy
 import unittest
 
 import numpy as np
@@ -190,6 +191,81 @@ class CoarseMatcherTests(unittest.TestCase):
         x = latent()
         result = match_window(bank(x), bank(warped(x, 5.0)), 24., search_radius=5.)
         self.assertEqual(result['status'], 'BOUNDARY', result)
+
+    def test_original_frequency_weights_survive_changed_output_context(self):
+        # The event itself is identical. Other sounds outside its six-second
+        # support change band variances in the broad search region. Recomputing
+        # those weights on AFTER must not turn a verified event into a failure.
+        x = latent(seed=177, seconds=48)
+        source, reference = bank(x, ['source']), bank(x, ['reference'])
+        original = match_window(source, reference, 24., search_radius=15.)
+        self.assertEqual(original['status'], 'CONFIRMED', original)
+        changed = x.copy()
+        times = np.arange(len(x)) * .01
+        outside = (abs(times - 24.) > 7.) & (np.floor(times / .25).astype(int) % 2 == 0)
+        retained_band = original['band_indices'][0]
+        changed[outside, :] = 0.
+        changed[outside, retained_band] = x[outside, retained_band]
+        output = bank(changed, ['source'])
+        unfrozen = match_window(output, reference, 24., search_radius=15.,
+                                frozen_views=original['frozen_selection'])
+        actual = match_window(output, reference, 24., search_radius=15.,
+                              frozen_views=original['frozen_selection'],
+                              frozen_normalization=original['normalization'])
+        self.assertGreater(original['score'] - unfrozen['score'], .03)
+        self.assertEqual(actual['status'], 'CONFIRMED', actual)
+        self.assertAlmostEqual(actual['offset'], 0., delta=.02)
+        np.testing.assert_allclose([p['score'] for p in actual['probes']],
+                                   [p['score'] for p in original['probes']], atol=1e-12, rtol=0.)
+        self.assertEqual(actual['normalization'], original['normalization'])
+        self.assertGreaterEqual(len(actual['normalization']['reference']['scale']), 2)
+
+    def test_frozen_weights_do_not_certify_unrelated_silence_or_periodicity(self):
+        x = latent(seed=71)
+        source, reference = bank(x, ['source']), bank(x, ['reference'])
+        original = match_window(source, reference, 24.)
+        self.assertEqual(original['status'], 'CONFIRMED')
+        for values in (latent(seed=88), np.zeros_like(x)):
+            with self.subTest(silent=not np.any(values)):
+                actual = match_window(bank(values, ['source']), reference, 24.,
+                                      frozen_views=original['frozen_selection'],
+                                      frozen_normalization=original['normalization'])
+                self.assertNotEqual(actual['status'], 'CONFIRMED', actual)
+        motif = latent(seconds=.5)
+        periodic = np.tile(motif, (96, 1))
+        result = match_window(bank(periodic, ['source']), bank(periodic, ['reference']), 24.,
+                              frozen_views=original['frozen_selection'],
+                              frozen_normalization=original['normalization'])
+        self.assertEqual(result['status'], 'AMBIGUOUS', result)
+
+    def test_invalid_frozen_normalization_is_never_replaced_by_output_statistics(self):
+        x = latent(seed=177)
+        source, reference = bank(x, ['source']), bank(x, ['reference'])
+        original = match_window(source, reference, 24.)
+        mutations = [
+            lambda d: d['reference'].update(scale=[1.]),
+            lambda d: d['reference']['scale'].__setitem__(0, float('nan')),
+            lambda d: d['reference']['scale'].__setitem__(0, -1.),
+            lambda d: d['target']['scale'].__setitem__(0, 0.),
+            lambda d: d['reference'].update(floor=float('nan')),
+            lambda d: d['reference'].update(floor=-1.),
+            lambda d: d['reference'].update(view='other_source'),
+            lambda d: d['target'].update(hop_sec=.02),
+            lambda d: d['target'].update(trend_frames=3),
+            lambda d: d.update(transform='another_transform'),
+            lambda d: d.update(band='another_band'),
+        ]
+        for change in mutations:
+            value = copy.deepcopy(original['normalization'])
+            change(value)
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                match_window(source, reference, 24., frozen_views=original['frozen_selection'],
+                             frozen_normalization=value)
+        # Missing actual channel is unverified, never mapped to a new label.
+        absent = match_window(bank(x, ['renamed']), reference, 24.,
+                              frozen_views=original['frozen_selection'],
+                              frozen_normalization=original['normalization'])
+        self.assertEqual(absent['status'], 'UNVERIFIABLE')
 
 
 if __name__ == '__main__':

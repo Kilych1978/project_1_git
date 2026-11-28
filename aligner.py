@@ -893,7 +893,7 @@ def build_local_anchor_table(
 
     print()
     print("=" * 78)
-    print("LOCAL WAVEFORM ANCHOR SEARCH")
+    print("ПОИСК ЛОКАЛЬНЫХ ОПОРНЫХ ТОЧЕК")
     print("=" * 78)
 
     hop_sec = (
@@ -928,7 +928,7 @@ def build_local_anchor_table(
     if end_time <= start_time:
 
         raise RuntimeError(
-            "Фильм слишком короткий "
+            "Аудиодорожка слишком короткая "
             "для выбранных параметров "
             "локального поиска."
         )
@@ -1073,11 +1073,10 @@ def build_local_anchor_table(
         progress.update(
             percent,
             (
-                "Local matching | "
-                f"t={center:8.1f}s | "
-                f"offset={current_offset:+7.3f}s | "
-                f"corr={result['correlation']:.3f} | "
-                f"ETA={format_seconds(remaining)}"
+                f"Точка {index}/{total} | {format_seconds(center)} | "
+                f"сдвиг {current_offset:+.3f} с | "
+                f"r={result['correlation']:.3f} | "
+                f"ост. {format_seconds(remaining)}"
             ),
         )
 
@@ -1093,16 +1092,16 @@ def build_local_anchor_table(
 
     print()
     print(
-        "Local anchor search complete."
+        "Поиск локальных опорных точек завершён."
     )
 
     print(
-        "Total points   :",
+        f"{'Всего точек':<22}:",
         len(results),
     )
 
     print(
-        "Accepted track :",
+        f"{'Принято точек':<22}:",
         len(accepted),
     )
 
@@ -1117,25 +1116,25 @@ def build_local_anchor_table(
         )
 
         print(
-            "Offset min     :",
-            f"{np.min(offsets):+.4f}s",
+            f"{'Минимальный сдвиг':<22}:",
+            f"{np.min(offsets):+.4f} с",
         )
 
         print(
-            "Offset median  :",
-            f"{np.median(offsets):+.4f}s",
+            f"{'Медианный сдвиг':<22}:",
+            f"{np.median(offsets):+.4f} с",
         )
 
         print(
-            "Offset max     :",
-            f"{np.max(offsets):+.4f}s",
+            f"{'Максимальный сдвиг':<22}:",
+            f"{np.max(offsets):+.4f} с",
         )
 
     print()
 
     progress.done(
         100.0,
-        "Local anchor search complete",
+        "Поиск локальных опорных точек завершён",
     )
 
     return results

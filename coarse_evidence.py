@@ -16,6 +16,7 @@ import numpy as np
 
 from coarse_features import build_features_file
 from coarse_matcher import match_window
+from progress_display import words
 
 
 EVIDENCE_KIND = 'spectral_common_audio'
@@ -89,11 +90,16 @@ class CoarseEvidence:
             result['rendered_target_time'] = None
         else:
             frozen = None if original is None else original['reverse_selection']
-            reverse = match_window(
-                self.target_bank, self.reference_bank, float(reference_time),
-                search_center=0.0, search_radius=self.search_radius,
-                window_sec=self.window_sec, frozen_views=frozen,
-            )
+            if original is not None and not isinstance(original.get('normalization'), dict):
+                reverse = {'status': 'UNVERIFIABLE',
+                           'reason': 'Original normalization is missing; output weights cannot be re-estimated.'}
+            else:
+                reverse = match_window(
+                    self.target_bank, self.reference_bank, float(reference_time),
+                    search_center=0.0, search_radius=self.search_radius,
+                    window_sec=self.window_sec, frozen_views=frozen,
+                    frozen_normalization=(None if original is None else original['normalization']),
+                )
             raw_offset, raw_rate = _number(reverse.get('offset')), _number(reverse.get('rate'))
             confirmed = reverse.get('status') == 'CONFIRMED' and raw_offset is not None and raw_rate is not None and raw_rate > 0
             event_time = float(reference_time) + raw_offset if confirmed else None
@@ -112,6 +118,7 @@ class CoarseEvidence:
                 'target_view': reverse.get('reference_view'),
                 'band': reverse.get('band'),
                 'reverse_selection': _selection(reverse),
+                'normalization': copy.deepcopy(reverse.get('normalization')),
                 'probes': copy.deepcopy(reverse.get('probes', [])),
                 'holdouts': copy.deepcopy(reverse.get('disjoint_holdouts', reverse.get('holdouts', []))),
                 'hit_boundary': bool(reverse.get('hit_boundary', False)),
@@ -128,13 +135,34 @@ class CoarseEvidence:
         self._cache[key] = result
         return result
 
-    def observations(self, interval_sec=30.0, phase=0.5):
+    def observations(self, interval_sec=30.0, phase=0.5, *, progress=None):
         """Return proposal anchors without exposing mutable cached records.
 
         Confirmed anchors have target_time/source event, reference_time/fixed
         query, offset=REF−TARGET and rate=dREF/dTARGET. Unknown events use None.
+        Optional progress reports completed windows, without changing the grid.
         """
-        return [copy.deepcopy(self._observe(t)) for t in self._schedule(interval_sec, phase)]
+        times = self._schedule(interval_sec, phase)
+        if progress is not None:
+            if callable(progress):
+                progress(0, len(times))
+            else:
+                progress.stage('СПЕКТРАЛЬНОЕ СОПОСТАВЛЕНИЕ ОБЩИХ ЗВУКОВЫХ СОБЫТИЙ', 0.0)
+        rows = []
+        confirmed = 0
+        for index, query in enumerate(times, 1):
+            row = copy.deepcopy(self._observe(query))
+            rows.append(row)
+            confirmed += row.get('status') == 'CONFIRMED'
+            if progress is not None:
+                if callable(progress):
+                    progress(index, len(times))
+                else:
+                    progress.update(100.0 * index / max(1, len(times)),
+                        f'Окно {index}/{len(times)} | эталон {words(query)} | подтверждено {confirmed}')
+        if progress is not None and not callable(progress):
+            progress.done(100.0, f'Сопоставление завершено | подтверждено {confirmed}/{len(times)} окон')
+        return rows
 
     @staticmethod
     def _mapped_offset(sync_map, source_time):
@@ -209,6 +237,7 @@ class CoarseEvidence:
             'feature_rate': observation.get('rate'),
             'reference_view': original['reference_view'], 'target_view': original['target_view'],
             'feature_band': original['band'], 'frozen_selection': dict(original['reverse_selection']),
+            'feature_normalization': copy.deepcopy(original['normalization']),
             'probes': copy.deepcopy(observation['probes']),
             'holdouts': copy.deepcopy(holdouts), 'feature_hit_boundary': observation['hit_boundary'],
             'feature_reason': observation['reason'],
@@ -216,6 +245,7 @@ class CoarseEvidence:
 
     def validate(self, sync_map, target_duration, progress=None, interval_sec=60.0):
         """Validate a proposed map or actual output on fixed reference windows."""
+        from common import format_seconds
         requested_interval = 60.0 if interval_sec is None else float(interval_sec)
         reference_duration = float(self.reference_bank.duration)
         # Short excerpts need enough independent controls to establish the
@@ -240,8 +270,11 @@ class CoarseEvidence:
             row['feature_requested_interval_sec'] = requested_interval
             rows.append(row)
             if progress is not None:
+                pair = ''
+                if row.get('feature_status') == 'CONFIRMED':
+                    pair = f" | каналы {row['reference_view']}/{row['target_view']}"
                 progress.update(100.0 * index / max(1, len(times)),
-                                f'Спектральная проверка | эталон {query:.3f} с')
+                                f'Окно {index}/{len(times)} | эталон {format_seconds(query)}{pair}')
         if progress is not None:
             progress.done(100.0, 'Спектральная проверка завершена')
         return rows
@@ -257,7 +290,7 @@ class CoarseEvidence:
         original_indices = bool(physical) and all(p.startswith('c') and p[1:].isdigit() for p in physical)
         if len(physical) == output_info.channels and (not output_info.channel_layout or original_indices):
             info = replace(output_info, channel_layout=list(physical))
-        bank = build_features_file(info, Path(output_dir) / '_render_spectral_features', progress)
+        bank = build_features_file(info, Path(output_dir) / '_render_spectral_features', progress, role='Готовый файл')
         evidence = CoarseEvidence(original.reference_bank, bank, self.search_radius,
                                   self.window_sec, _source=original)
         evidence._owns_target = True

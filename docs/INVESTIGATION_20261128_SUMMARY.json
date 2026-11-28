@@ -1,0 +1,61 @@
+{
+  "status": "WORK_IN_PROGRESS_NOT_A_RELEASE",
+  "released_version": "6.9.16",
+  "date": "2026-11-28",
+  "full_report": {
+    "output_created": false,
+    "synchronization_status": "NOT_SYNCHRONIZED",
+    "proposal_anchors": 175,
+    "confirmed_proposal_anchors": 91,
+    "dense_windows": 524,
+    "confirmed_dense_windows": 264,
+    "initial_virtual_median_error_sec": 0.004995004994924779,
+    "protected_map_intervals": 34,
+    "protected_map_coverage_fraction": 0.3331,
+    "render_lost_counts": [
+      113,
+      4,
+      1
+    ],
+    "render_improvement_counts": [
+      75,
+      7,
+      4
+    ],
+    "fallback_to_original": true,
+    "unproductive_pcm_elapsed_sec": 11757.138938399963
+  },
+  "observer_fix_checks": [
+    {
+      "number": "01",
+      "source_confirmed": 24,
+      "output_confirmed": 24,
+      "lost": 0,
+      "guard_passed": true,
+      "source_unchanged": true
+    },
+    {
+      "number": "02",
+      "source_confirmed": 24,
+      "output_confirmed": 24,
+      "lost": 0,
+      "guard_passed": true,
+      "source_unchanged": true
+    },
+    {
+      "number": "03",
+      "source_confirmed": 25,
+      "output_confirmed": 25,
+      "lost": 0,
+      "guard_passed": true,
+      "source_unchanged": true
+    }
+  ],
+  "full_track_fix_verified": false,
+  "required_source_clip_centres": [
+    "00:05:00",
+    "00:22:00"
+  ],
+  "thresholds_relaxed": false,
+  "lossy_export_enabled": false
+}

@@ -5,6 +5,7 @@ previous run directories participate in choosing a clock.
 """
 from __future__ import annotations
 
+from collections import Counter
 import json
 from pathlib import Path
 import traceback
@@ -108,6 +109,27 @@ def defer_pcm_micro_until_render(mapping, directory):
             'method':'PCM refinement after confirmed coarse render'}
 
 
+def _display_view(name):
+    """Readable terminal labels; view identities in measurements stay intact."""
+    if isinstance(name, str) and name.startswith('c') and name[1:].isdigit():
+        return 'канал ' + str(int(name[1:]) + 1)
+    return {'energy_union': 'энергия всех каналов', 'M': 'среднее L/R',
+            'S': 'разность L/R'}.get(name, str(name or 'не указан'))
+
+
+def _print_channel_summary(observations):
+    pairs = Counter((r.get('reference_view'), r.get('target_view'), r.get('band'))
+                    for r in observations if r.get('status') == 'CONFIRMED')
+    if not pairs:
+        print('Общие звуковые события пока не подтверждены.', flush=True)
+        return
+    print('Подтверждённые сочетания каналов и частот:', flush=True)
+    bands = {'all': 'все полосы', 'low_mid': 'низкие/средние частоты', 'high': 'высокие частоты'}
+    for (reference, target, band), count in sorted(pairs.items(), key=lambda item: str(item[0])):
+        print(f'  Эталон: {_display_view(reference)}; дорожка: {_display_view(target)}; '
+              f'{bands.get(band, str(band))}; окон: {count}', flush=True)
+
+
 def run_general_alignment_stage(selected, directory, analysis, progress):
     """Keep a reliable legacy alignment, otherwise try an independent backend.
 
@@ -132,20 +154,21 @@ def run_general_alignment_stage(selected, directory, analysis, progress):
         return legacy
 
     print('\nПОИСК ОБЩЕГО ЗВУКА ПО КАНАЛАМ И ЧАСТОТАМ', flush=True)
-    print('Признаки вычисляются последовательно; исходные PCM первого канала сохраняются.', flush=True)
+    print('Сначала анализируется эталон, затем исправляемая дорожка; все каналы каждой дорожки — одновременно.', flush=True)
     reference = target = evidence = None
     try:
         from coarse_features import build_features_file
         from coarse_evidence import CoarseEvidence
         from coarse_pcm_guard import PCMProtectedEvidence
-        reference = build_features_file(selected.reference, directory/'_coarse_features'/'reference', progress)
-        target = build_features_file(selected.target, directory/'_coarse_features'/'target', progress)
+        reference = build_features_file(selected.reference, directory/'_coarse_features'/'reference', progress, role='Эталон')
+        target = build_features_file(selected.target, directory/'_coarse_features'/'target', progress, role='Исправляемая дорожка')
         radius = min(300., max(15., abs(reference.duration-target.duration)+15.))
         evidence = PCMProtectedEvidence(CoarseEvidence(reference, target, search_radius=radius),
                                         analysis['reference_pcm'], analysis['target_pcm'])
         duration = min(reference.duration, target.duration)
         interval = min(30., max(1.5, (duration-12.)/16.))
-        observations = evidence.observations(interval_sec=interval, phase=.5)
+        observations = evidence.observations(interval_sec=interval, phase=.5, progress=progress)
+        _print_channel_summary(observations)
         rows = _anchors(observations)
         from coarse_clock import fit_global_clock
         global_clock = fit_global_clock(rows, target.duration)

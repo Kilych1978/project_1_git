@@ -7,7 +7,7 @@ claim that PCM from different mixes is identical.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import itertools
 import math
 from typing import Any
@@ -32,9 +32,10 @@ class _Prepared:
     hop: float
     active: list[int]
     duplicate_views: dict[str, str]
+    normalization: dict = field(default_factory=dict)
 
 
-def _prepare(bank: Any, begin: float, end: float) -> _Prepared:
+def _prepare(bank: Any, begin: float, end: float, normalization=None) -> _Prepared:
     raw = np.asarray(bank.values)
     energy = np.asarray(bank.energy)
     hop = float(bank.hop_sec)
@@ -86,14 +87,64 @@ def _prepare(bank: Any, begin: float, end: float) -> _Prepared:
     # floor is physical, and cannot lift a nearly silent Side projection past
     # the energy gate above.
     floor = max(_MIN_ENERGY * 0.1, float(np.max(values)) * 1e-5)
-    values = np.log(np.maximum(values, floor))
+    floors = np.full(len(bank.views), floor)
+    fixed_index = None
+    if normalization is not None:
+        fixed_index = list(bank.views).index(normalization['view'])
+        floors[fixed_index] = normalization['floor']
+    values = np.log(np.maximum(values, floors[None, :, None]))
     trend_frames = max(3, int(round(1.0 / hop)) | 1)
     values -= uniform_filter1d(values, size=trend_frames, axis=0, mode='nearest')
     scale = np.std(values[region], axis=0)
     # Numerical residue in otherwise constant bands must not become evidence.
     scale_floor = np.maximum(0.03, np.median(scale, axis=1, keepdims=True) * 0.2)
-    values /= np.maximum(scale, scale_floor)[None, :, :]
-    return _Prepared(values, physical, times, list(bank.views), hop, kept, duplicates)
+    denominator = np.maximum(scale, scale_floor)
+    if fixed_index is not None:
+        denominator[fixed_index] = normalization['scale']
+    values /= denominator[None, :, :]
+    parameters = {str(view): {'view': str(view), 'floor': float(floors[i]),
+                             'scale': denominator[i].tolist(), 'hop_sec': hop,
+                             'trend_frames': trend_frames}
+                  for i, view in enumerate(bank.views)}
+    return _Prepared(values, physical, times, list(bank.views), hop, kept, duplicates, parameters)
+
+
+def _normalization_role(value, bank, view):
+    """Validate a BEFORE-derived transform; never repair it from AFTER data."""
+    if not isinstance(value, dict) or not isinstance(view, str) or value.get('view') != view:
+        raise ValueError('Frozen normalization must identify the frozen view.')
+    count = np.shape(bank.values)[-1]
+    try:
+        scale = np.asarray(value['scale'], dtype=np.float64)
+        floor = float(value['floor'])
+        hop = float(value['hop_sec'])
+        frames = value['trend_frames']
+    except (KeyError, TypeError, ValueError, OverflowError) as error:
+        raise ValueError('Malformed frozen normalization.') from error
+    expected_frames = max(3, int(round(1.0 / float(bank.hop_sec))) | 1)
+    if (scale.shape != (count,) or not np.all(np.isfinite(scale)) or np.any(scale < .03)
+            or not math.isfinite(floor) or floor <= 0
+            or not math.isfinite(hop) or abs(hop - float(bank.hop_sec)) > 1e-12
+            or isinstance(frames, bool) or frames != expected_frames):
+        raise ValueError('Frozen normalization is incompatible with the feature bank.')
+    return {'view': view, 'floor': floor, 'scale': scale.tolist(),
+            'hop_sec': hop, 'trend_frames': expected_frames}
+
+
+def _frozen_normalizations(value, refbank, tgtbank, reference_view, target_view, band):
+    if value is None:
+        return None, None
+    if (not isinstance(value, dict) or value.get('schema') != 1
+            or value.get('transform') != 'band_rms_log_local_whiten_v1'
+            or band is None or value.get('band') != band):
+        raise ValueError('Frozen normalization requires the original transform, view pair, and band.')
+    return (_normalization_role(value.get('reference'), refbank, reference_view),
+            _normalization_role(value.get('target'), tgtbank, target_view))
+
+
+def _normalization_record(ref, tgt, reference_view, target_view, band):
+    return {'schema': 1, 'transform': 'band_rms_log_local_whiten_v1', 'band': band,
+            'reference': ref.normalization[reference_view], 'target': tgt.normalization[target_view]}
 
 
 def _bands(bank: Any, count: int) -> list[tuple[str, np.ndarray]]:
@@ -251,7 +302,8 @@ def _frozen(frozen: Any) -> tuple[str | None, str | None, str | None]:
 
 def match_window(refbank: Any, tgtbank: Any, target_time: float,
                  search_center: float = 0.0, search_radius: float = 15.0,
-                 window_sec: float = 6.0, frozen_views: Any = None) -> dict:
+                 window_sec: float = 6.0, frozen_views: Any = None,
+                 frozen_normalization: Any = None) -> dict:
     """Measure a local affine relation without consulting an existing time map.
 
     ``search_center`` is an offset in seconds (reference minus target), not an
@@ -260,6 +312,8 @@ def match_window(refbank: Any, tgtbank: Any, target_time: float,
     ``window_sec`` is total training/holdout support, not one correlation window.
     ``frozen_views`` accepts (reference_view, target_view[, band]) or a dict with
     those keys.  It never bypasses energy, uniqueness, or heldout checks.
+    ``frozen_normalization`` retains the ORIGINAL selected-view floor and band
+    weights. It cannot choose new weights from shifted/truncated output audio.
     """
     answer = {'status': 'UNVERIFIABLE', 'target_time': float(target_time),
               'method': 'band_rms_log_local_whiten_v1',
@@ -267,6 +321,7 @@ def match_window(refbank: Any, tgtbank: Any, target_time: float,
               'offset': None, 'rate': None, 'score': 0.0, 'margin': 0.0,
               'uncertainty_sec': None, 'reference_view': None,
               'target_view': None, 'band': None, 'probes': [],
+              'normalization': None,
               'disjoint_holdouts': [], 'hit_boundary': False,
               'reason': 'No reliable common spectral events.'}
     if not all(math.isfinite(float(x)) for x in
@@ -277,10 +332,17 @@ def match_window(refbank: Any, tgtbank: Any, target_time: float,
     if np.shape(refbank.values)[-1] != np.shape(tgtbank.values)[-1]:
         raise ValueError('Reference and target feature bands must match.')
     frozen_ref, frozen_tgt, frozen_band = _frozen(frozen_views)
+    ref_normalization, tgt_normalization = _frozen_normalizations(
+        frozen_normalization, refbank, tgtbank, frozen_ref, frozen_tgt, frozen_band)
+    if frozen_normalization is not None and (frozen_ref not in refbank.views or frozen_tgt not in tgtbank.views):
+        answer['reason'] = 'The original frozen view is absent from the actual feature bank.'
+        return answer
     half = window_sec / 2.0
     ref = _prepare(refbank, target_time + search_center - search_radius - half,
-                   target_time + search_center + search_radius + half)
-    tgt = _prepare(tgtbank, target_time - half, target_time + half)
+                   target_time + search_center + search_radius + half,
+                   **({'normalization': ref_normalization} if ref_normalization is not None else {}))
+    tgt = _prepare(tgtbank, target_time - half, target_time + half,
+                   **({'normalization': tgt_normalization} if tgt_normalization is not None else {}))
     # A frozen name may be a harmless duplicate of an active view.  Preserve
     # that exact requested identity; do not silently switch channels at render.
     for prepared, requested in ((ref, frozen_ref), (tgt, frozen_tgt)):
@@ -353,6 +415,8 @@ def match_window(refbank: Any, tgtbank: Any, target_time: float,
                                   'target_view': answer['target_view'],
                                   'band': answer['band']}
     answer['frozen_views'] = [answer['reference_view'], answer['target_view']]
+    answer['normalization'] = _normalization_record(
+        ref, tgt, answer['reference_view'], answer['target_view'], answer['band'])
     contradictory_training = [p for p in chosen['probes']
                               if p['passes_peak_gate'] and
                               abs(p['offset'] - fit['offset'] -

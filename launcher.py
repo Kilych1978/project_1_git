@@ -772,8 +772,10 @@ def main():
     quarantine_times = list(render_guard_report.get("quarantine_centers", []))
 
     coarse_sync_map = final_sync_map
-    final_sync_map, render_result, pcm_report = refine_rendered_audio(
+    from coarse_micro_gate import maybe_refine_rendered_audio
+    final_sync_map, render_result, pcm_report = maybe_refine_rendered_audio(
         selected, analysis, coarse_sync_map, render_result, output_dir,
+        refine_rendered_audio,
     )
     codec_plan = render_result['codec_plan']
 
