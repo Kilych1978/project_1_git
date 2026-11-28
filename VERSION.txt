@@ -1,2 +1,2 @@
-Universal Audio Waveform Sync - Modular v6.9.17-dev
-Устойчивые часы; сохранность звучания; рабочая версия без подтверждения полного монтажа
+Universal Audio Waveform Sync - Modular v6.9.18-dev
+Выбор исходных опор; раздельные PCM-проверки; выровненные сводки

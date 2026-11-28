@@ -122,6 +122,63 @@ _PATH = re.compile(r'^(?:[A-Za-z]:[\\/]|/|\\\\)')
 _FILE = re.compile(r'^(?:\d+\.\s*)?[^<>:"\r\n|]+\.(?:wav|wave|flac|dts|ac3|eac3|mka|mp3|m4a|ogg|opus|aac|jpg|png|zip|json|csv|txt)$',re.I)
 _STATUS=re.compile(r'(?<=: )(?P<code>BAD|GOOD|EXCELLENT|PASSED|FAILED|NO_CHANGE|PRESERVE_TARGET|FALLBACK_BASELINE|FULL_CANDIDATE|MIXED_SAFE_MAP_DENSE|LOCAL_QUARANTINE_SAFE_MAP)(?=$|\r?\n)')
 
+# Old print sites align English labels before translation. Their padding is
+# meaningless once the Russian label has a different length. Only these known
+# summary keys are tables; arbitrary prose, prompts, paths and progress are not.
+_SUMMARY_LABELS = frozenset(_LABELS.values()) | frozenset({
+    'Анализируется', 'Размер PCM', 'Длительность', 'Скорость',
+    'Максимальная коррекция карты', 'Исходная средняя ошибка',
+    'После карты средняя ошибка', 'Исходная точность ±50 ms',
+    'После карты точность ±50 ms', 'Общее время',
+    'Исходная дорожка', 'Отчёты',
+})
+_SUMMARY_LINE = re.compile(r'^(?P<indent>[ \t]*)(?P<label>[^:\r\n]+?)[ \t]*:[ \t]*(?P<value>\S[^\r\n]*)$')
+_MAX_SUMMARY_ROWS = 64
+_MAX_PENDING_CHARS = 64 * 1024
+
+
+def _summary_row(line):
+    if '\r' in line or _PATH.match(line.lstrip()):
+        return None
+    match = _SUMMARY_LINE.fullmatch(line)
+    if match is None or match['label'].rstrip() not in _SUMMARY_LABELS:
+        return None
+    return match['indent'], match['label'].rstrip(), match['value']
+
+
+def _aligned_rows(rows):
+    if len(rows)==1:
+        indent,label,value,ending=rows[0]
+        return indent+label+': '+value+ending
+    width = max(len(indent) + len(label) for indent, label, _value, _ending in rows)
+    return ''.join(indent + label + ' ' * (width-len(indent)-len(label))
+                   + ' : ' + value + ending for indent, label, value, ending in rows)
+
+
+def align_summary_tables(text):
+    """Align known, already translated summary blocks without changing values.
+
+    This presentation helper is shared by terminal output and its Russian log.
+    Unknown lines and original line endings remain byte-for-byte text. Work is
+    bounded to 64 consecutive keys, regardless of the length of the journal.
+    """
+    result, rows = [], []
+    for record in str(text).splitlines(keepends=True):
+        line = record.rstrip('\r\n')
+        ending = record[len(line):]
+        row = _summary_row(line) if ending != '\r' else None
+        if row is None:
+            if rows:
+                result.append(_aligned_rows(rows)); rows.clear()
+            result.append(record)
+        else:
+            rows.append((*row, ending))
+            if len(rows) >= _MAX_SUMMARY_ROWS:
+                result.append(_aligned_rows(rows)); rows.clear()
+    if rows:
+        result.append(_aligned_rows(rows))
+    return ''.join(result)
+
 
 def russian(text):
     """Translate known label prefixes only; never rewrite path/name chunks."""
@@ -133,11 +190,63 @@ def russian(text):
 
 class RussianStream:
     _russian_terminal=True
-    def __init__(self,stream):self.stream=stream
+    def __init__(self,stream):
+        self.stream=stream
+        self._pending=''
+        self._rows=[]
+        self._passthrough=False
+
+    def _flush_rows(self):
+        if self._rows:
+            self.stream.write(_aligned_rows(self._rows))
+            self._rows.clear()
+
+    def _line(self,line):
+        value=russian(line)
+        row=_summary_row(value)
+        if row is None:
+            self._flush_rows()
+            self.stream.write(value+'\n')
+        else:
+            self._rows.append((*row,'\n'))
+            if len(self._rows)>=_MAX_SUMMARY_ROWS:
+                self._flush_rows()
+
+    def _flush_pending(self):
+        self._flush_rows()
+        if self._pending:
+            self.stream.write(russian(self._pending))
+            self._pending=''
+
     def write(self,text):
-        self.stream.write(russian(text))
+        # print() can supply a label, spaces, value and newline in separate
+        # writes. Wait for the complete line so columns use the final label.
+        # Carriage-return progress bypasses this buffer and redraws immediately.
+        for token in re.split(r'([\r\n])',text):
+            if token=='\r':
+                self._flush_pending()
+                self.stream.write(token)
+                self._passthrough=True
+            elif token=='\n':
+                if self._passthrough:
+                    self.stream.write(token)
+                    self._passthrough=False
+                else:
+                    self._line(self._pending)
+                    self._pending=''
+            elif self._passthrough:
+                self.stream.write(russian(token))
+            else:
+                self._pending+=token
+                if len(self._pending)>_MAX_PENDING_CHARS:
+                    self._flush_pending()
+                    self._passthrough=True
         return len(text)
-    def flush(self):return self.stream.flush()
+    def flush(self):
+        # input() flushes stdout before waiting. Never leave its prompt or an
+        # unfinished caller line hidden behind pending table rows.
+        self._flush_pending()
+        return self.stream.flush()
     def __getattr__(self,key):return getattr(self.stream,key)
 
 
@@ -147,9 +256,15 @@ def russian_console():
         yield
         return
     stdout,stderr=sys.stdout,sys.stderr
-    sys.stdout,sys.stderr=RussianStream(stdout),RussianStream(stderr)
+    translated_stdout,translated_stderr=RussianStream(stdout),RussianStream(stderr)
+    sys.stdout,sys.stderr=translated_stdout,translated_stderr
     try:yield
-    finally:sys.stdout,sys.stderr=stdout,stderr
+    finally:
+        try:
+            translated_stdout.flush()
+            translated_stderr.flush()
+        finally:
+            sys.stdout,sys.stderr=stdout,stderr
 
 
 def russian_session(function):

@@ -1,14 +1,17 @@
 """Raw clocks need direct central evidence, not neighboring musical notes."""
 from pathlib import Path
+import itertools
 import tempfile
 import unittest
 import weakref
+from unittest.mock import patch
 
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
 from scipy.signal import butter, sosfiltfilt
 
-from raw_clock_observer import measure_raw_clock, _peak
+from raw_clock_observer import (measure_raw_clock, _peak, _training_model,
+                                _training_support, _training_failure, measurement_protocol)
 from clock_edit_refinement import _Audio
 
 
@@ -35,6 +38,142 @@ def audio(seed=188, rate=.999, overlay=False, channels=False, integer=False):
 
 
 class RawClockObserverTests(unittest.TestCase):
+    def test_training_and_holdout_native_reads_are_disjoint_in_both_axes(self):
+        reference,target,sr,_,rate=audio()
+        protocol=measurement_protocol(8.,rate*8.+.6,rate,12.,.25,.4,sr,len(target)/sr,len(reference)/sr)
+        events={(event['role'],event['index']):event for event in protocol['events']}
+        active=[None]
+        reads=[]
+        post=[]
+        original_window=_Audio.window
+        def window(audio,begin,end,channel,band):
+            axis='reference' if np.shares_memory(audio.data,reference) else 'source'
+            first=max(0,int(np.floor((begin-.25)*sr)))
+            last=min(len(audio.data),int(np.ceil((end+.25)*sr)))
+            record=dict(role=active[0],axis=axis,interval=[first/sr,last/sr])
+            (reads if active[0] is not None else post).append(record)
+            return original_window(audio,begin,end,channel,band)
+        def peak(source,search,query,hint,*args):
+            # A reverse HOLD reads REF as its template; its source query is
+            # the unchanged inverse-search hint, not the measured REF time.
+            source_query=hint if np.shares_memory(source.data,reference) else query
+            key=next(key for key,event in events.items() if abs(event['source_time']-source_query)<1e-8)
+            active[0]=key
+            try:return _peak(source,search,query,hint,*args)
+            finally:active[0]=None
+        with patch.object(_Audio,'window',window),patch('raw_clock_observer._peak',side_effect=peak):
+            result=measure_raw_clock(reference,target,sr,8.,rate*8.+.6,rate_hint=rate,
+                                      candidate_pairs=[(0,0,'low_mid')])
+        self.assertEqual(result['status'],'CONFIRMED',result['reason'])
+        declared=result['proof']['measurement_protocol']
+        self.assertTrue(declared['event_measurements_disjoint'])
+        self.assertEqual(declared['overlaps'],[])
+        self.assertEqual(len({row['role'] for row in reads}),7)
+        for row in reads:
+            bounds=events[row['role']][row['axis']]
+            self.assertGreaterEqual(row['interval'][0],bounds[0]-1e-10)
+            self.assertLessEqual(row['interval'][1],bounds[1]+1e-10)
+        for left,right in itertools.combinations(reads,2):
+            if left['axis']!=right['axis'] or left['role']==right['role']:continue
+            overlap=min(left['interval'][1],right['interval'][1])-max(left['interval'][0],right['interval'][0])
+            self.assertLessEqual(overlap,1e-10)
+        self.assertTrue(post,'The separate repeat veto is recorded outside event measurements.')
+        veto=result['proof']['post_validation_uniqueness_veto']
+        self.assertFalse(veto['adds_independent_evidence'])
+        self.assertFalse(veto['retunes_model'])
+
+    def test_short_context_and_large_radius_fail_closed_before_measurement(self):
+        reference,target,sr,_,rate=audio()
+        for support,radius in ((6.,.25),(12.,1.)):
+            with self.subTest(support=support,radius=radius):
+                with patch('raw_clock_observer._peak',side_effect=AssertionError('Unsafe measurements must not start.')):
+                    result=measure_raw_clock(reference,target,sr,8.,8.6,rate_hint=rate,
+                                              window_sec=support,search_radius_sec=radius,candidate_pairs=[(0,0)])
+                self.assertEqual(result['status'],'UNVERIFIABLE')
+                self.assertEqual(result['reason'],'RAW_EVENT_MEASUREMENT_FOOTPRINTS_OVERLAP')
+                self.assertIsNone(result['reference_time'])
+                proof=result['proof']['measurement_protocol']
+                self.assertFalse(proof['event_measurements_disjoint'])
+                self.assertTrue(proof['overlaps'])
+
+    def test_nonoverlapping_forward_templates_do_not_hide_inverse_source_reads(self):
+        support=6.4
+        protocol=measurement_protocol(8.,8.6,1.,support,.25,.4,12000,16.,16.)
+        train=next(x for x in protocol['events'] if x['role']=='TRAIN' and x['index']==1)
+        center=next(x for x in protocol['events'] if x['role']=='HOLD' and x['index']==1)
+        # Even filter-padded forward SOURCE templates are disjoint here.
+        self.assertGreater(center['source_time']-.45,train['source_time']+.45)
+        overlap=min(train['source'][1],center['source'][1])-max(train['source'][0],center['source'][0])
+        self.assertGreater(overlap,.1)
+        self.assertFalse(protocol['event_measurements_disjoint'])
+        self.assertTrue(any(x['axis']=='source' for x in protocol['overlaps']))
+
+    def test_reported_three_peaks_over_two_seconds_are_missing_support_not_conflict(self):
+        # Numerical peak evidence from the failed full run. Every triplet
+        # spans 2 s; the unchanged six-second protocol needs at least 2.7 s.
+        cases=[
+            (195.0307230209972,[(195.5307230209972,195.49985631213974),
+                               (196.5307230209972,196.49821261946477),
+                               (197.5307230209972,197.49797431732839)]),
+            (1330.9233333333332,[(1331.4233333333332,1335.5018192783803),
+                                (1332.4233333333332,1336.500778585959),
+                                (1333.4233333333332,1337.4998453654782)]),
+            (1390.9833333333331,[(1390.4833333333331,1394.4979920195801),
+                                (1391.4833333333331,1395.4966597838743),
+                                (1392.4833333333331,1396.4965814338557)]),
+            (4423.3583998374515,[(4420.8583998374515,4422.510127783704),
+                                (4421.8583998374515,4423.510367596331),
+                                (4422.8583998374515,4424.493088698988)]),
+            (3420.,[(3417.5,3421.2989154551865),(3418.5,3422.2979127909257),
+                    (3419.5,3423.296917035099)])]
+        for source_time,coordinates in cases:
+            with self.subTest(source_time=source_time):
+                records=[dict(target_time=s,reference_time=r,verified_peak=True,
+                              score=.9,margin=.2,peak_uncertainty_sec=.0002) for s,r in coordinates]
+                model=_training_model(records,source_time,6.)
+                self.assertIsNone(model)
+                result=_training_failure({'training':records,
+                                          'training_support':_training_support(records,model,6.)},[])
+                self.assertEqual(result['status'],'UNVERIFIABLE')
+                self.assertEqual(result['reason'],'INSUFFICIENT_RAW_TRAINING_SPAN')
+                self.assertIsNone(result.get('reference_time'))
+                self.assertIsNone(result.get('rate'))
+                support=result['proof']['training_support']
+                self.assertEqual(support['unique_training_points'],3)
+                self.assertEqual(support['unique_training_span_sec'],2.)
+                self.assertEqual(support['required_training_span_sec'],2.7)
+                self.assertFalse(support['model_established'])
+                self.assertNotIn('contradictory_training_models',result['proof'])
+
+    def test_supported_clock_with_a_strong_contrary_peak_remains_positive_conflict(self):
+        pcm=np.broadcast_to(np.zeros((),dtype='<f4'),(16*4000,))
+        def peak(_source,_reference,query,*args):
+            return dict(target_time=query,reference_time=query+(.7 if query>12. else .2),
+                        verified_peak=True,score=.9,margin=.2,peak_uncertainty_sec=.0002)
+        with patch('raw_clock_observer._peak',side_effect=peak):
+            result=measure_raw_clock(pcm,pcm,4000,8.,8.2,candidate_pairs=[(0,0,'low_mid')])
+        self.assertEqual(result['status'],'AMBIGUOUS')
+        self.assertEqual(result['reason'],'INCONSISTENT_RAW_TRAINING_CLOCKS')
+        self.assertIsNone(result['reference_time'])
+        models=result['proof']['contradictory_training_models']
+        self.assertEqual(len(models),1)
+        self.assertGreaterEqual(models[0]['training_model']['training_span_sec'],2.7)
+        self.assertGreaterEqual(models[0]['training_model']['training_points'],3)
+        self.assertEqual(models[0]['training_model']['contradictory_training_points'],1)
+
+    def test_unfitted_widely_spaced_peaks_do_not_invent_an_opposing_clock(self):
+        records=[dict(target_time=s,reference_time=s+offset,verified_peak=True,
+                      score=.9,margin=.2,peak_uncertainty_sec=.0002)
+                 for s,offset in ((5.5,.2),(7.5,.6),(10.5,-.2))]
+        model=_training_model(records,8.,6.)
+        self.assertIsNone(model)
+        result=_training_failure({'training':records,
+                                  'training_support':_training_support(records,model,6.)},[])
+        self.assertEqual(result['status'],'UNVERIFIABLE')
+        self.assertEqual(result['reason'],'NO_SUPPORTED_RAW_TRAINING_CLOCK')
+        self.assertIsNone(result.get('reference_time'))
+        self.assertNotIn('contradictory_training_models',result['proof'])
+
     def test_600ms_common_audio_with_translation_overlay_and_physical_channels(self):
         reference,target,sr,_,rate=audio(overlay=True,channels=True,integer=True)
         source_time=8.
@@ -46,8 +185,8 @@ class RawClockObserverTests(unittest.TestCase):
         self.assertAlmostEqual(result['rate'],rate,delta=.0005)
         self.assertEqual(result['frozen_pair_band']['reference_channel'],2)
         self.assertIn(result['frozen_pair_band']['target_channel'],(0,1))
-        self.assertLessEqual(result['proof']['training_model']['training_points'],6)
-        self.assertEqual(len(result['proof']['holdouts']),5)
+        self.assertLessEqual(result['proof']['training_model']['training_points'],4)
+        self.assertEqual(len(result['proof']['holdouts']),3)
         central=result['proof']['central_event']
         self.assertTrue(central['verified'])
         self.assertEqual(result['reference_time'],central['reference_time'])

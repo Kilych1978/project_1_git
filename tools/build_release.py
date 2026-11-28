@@ -5,7 +5,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = 'Universal_Audio_Waveform_Sync_modular_v6.9.17-dev'
+NAME = 'Universal_Audio_Waveform_Sync_modular_v6.9.18-dev'
 
 
 def main():

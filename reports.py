@@ -577,8 +577,14 @@ def create_russian_report_copies(output_dir: Path):
             f"Источник: {source.name}",
             "",
         ]
-        out_lines.extend(_translate_report_line_to_russian(line) for line in lines)
-        target.write_text("\n".join(out_lines)+"\n",encoding="utf-8")
+        from console_ru import align_summary_tables, russian
+        if source.name == 'RUN_LOG.txt':
+            # Match terminal labels, then align the same Russian summary
+            # blocks. Generic report translation uses a different vocabulary.
+            translated = '\n'.join(russian(line) for line in lines)
+        else:
+            translated = '\n'.join(_translate_report_line_to_russian(line) for line in lines)
+        target.write_text('\n'.join(out_lines)+'\n'+align_summary_tables(translated)+'\n',encoding="utf-8")
         created.append(target)
     return created
 

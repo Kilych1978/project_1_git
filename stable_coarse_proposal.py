@@ -115,7 +115,9 @@ def _seeds(observations, source_duration, reference_duration, radius, window, re
             pair = [(reference_channels.index(rv), target_channels.index(tv))]
         rate_uncertainty = _number(row.get('rate_uncertainty'))
         if rate_uncertainty is None or rate_uncertainty < 0:
-            rate_uncertainty = 2*uncertainty/window
+            # These hints normally came from the six-second spectral fit.
+            # A wider RAW protocol must not halve their rate uncertainty.
+            rate_uncertainty = 2*uncertainty/min(window,6.)
         candidates.append({**item, 'rate_hint':rate, 'uncertainty_sec':uncertainty,
                            'rate_uncertainty':rate_uncertainty,
                            'candidate_pairs':pair, 'hint_basis':'ORIGINAL_SPECTRAL_SOURCE_EVENT',
@@ -144,7 +146,7 @@ def _seeds(observations, source_duration, reference_duration, radius, window, re
 def _context(source, reference, rate, window, radius, sample_rate):
     # _Audio.window filters with 250 ms of surrounding PCM. Reverse holds
     # additionally search the source axis with radius / observed_rate.
-    # Include those reads in independence, not just the displayed six seconds.
+    # Include those reads in independence, not just the displayed context.
     source_half = window/2+radius/.92+.25+1/sample_rate
     reference_half = window*max(1.,rate)/2+radius+.25+1/sample_rate
     return dict(source=[max(0.,source-source_half),source+source_half],
@@ -181,6 +183,15 @@ def _observe(observer, reference, target, sr, source, hint, rate, radius, window
                 or _number(center.get('reference_time')) is None
                 or abs(float(center['reference_time'])-r)>1e-7):
             protocol = 'CONFIRMED_RAW_CENTER_PROTOCOL_INVALID'
+        if protocol is None:
+            from raw_clock_observer import measurement_protocol
+            expected = measurement_protocol(source,hint,rate,window,radius,min(.4,window/15),
+                                            sr,len(target)/sr,len(reference)/sr)
+            declared = proof.get('measurement_protocol')
+            if (not expected['event_measurements_disjoint'] or not isinstance(declared,dict)
+                    or declared.get('event_measurements_disjoint') is not True
+                    or declared!=expected):
+                protocol = 'CONFIRMED_RAW_FULL_FOOTPRINT_PROTOCOL_INVALID'
     status = raw.get('status','UNVERIFIABLE')
     confirmed = status == 'CONFIRMED' and protocol is None
     event = dict(id=identifier,status='CONFIRMED' if confirmed else 'INVALID' if protocol else status,
@@ -239,25 +250,37 @@ def _grid(source_duration, train, interval, window, cap):
 
 
 def _nearest_hint(source, raw_train, spectral, radius, max_distance, window):
-    pool = []
+    raw_pool = []
     for item in raw_train:
         if item['status'] != 'CONFIRMED':
             continue
-        pool.append(dict(source_time=item['target_time'],reference_hint=item['reference_time'],
+        raw_pool.append(dict(source_time=item['target_time'],reference_hint=item['reference_time'],
                          rate_hint=item['rate'],uncertainty_sec=item['uncertainty_sec'],
                          rate_uncertainty=item.get('rate_uncertainty') or 2*item['uncertainty_sec']/window,
                          frozen_pair_band=item['frozen_pair_band'],hint_basis='CONFIRMED_ORIGINAL_RAW_EVENT',id=item['id']))
-    if not pool:
-        pool = [dict(item,frozen_pair_band=None) for item in spectral]
-    if not pool:
+    spectral_pool = [dict(item,frozen_pair_band=None) for item in spectral]
+    if not raw_pool and not spectral_pool:
         return None,'NO_SOURCE_HINT'
-    chosen = min(pool,key=lambda item:(abs(source-item['source_time']),item['source_time'],item['id']))
-    ds = source-chosen['source_time']
-    uncertainty = chosen['uncertainty_sec']+abs(ds)*chosen['rate_uncertainty']
-    if abs(ds)>max_distance or uncertainty>radius:
-        return None,'NO_BOUNDED_LOCAL_SOURCE_HINT'
-    return {**chosen,'reference_hint':chosen['reference_hint']+chosen['rate_hint']*ds,
-            'hint_uncertainty_sec':uncertainty},None
+
+    # One distant raw match must not disable original spectral hints throughout
+    # the rest of a long track. Prefer the nearest bounded SOURCE event, with
+    # raw evidence breaking distance ties. This also avoids extrapolating a
+    # farther raw clock across an unknown edit when a nearer source cue exists.
+    # A hint grants no correspondence: every query still needs independent raw
+    # proof, and spectral hints never inherit a raw event's frozen channel/band.
+    bounded = []
+    for priority,pool in enumerate((raw_pool,spectral_pool)):
+        for item in pool:
+            ds = source-item['source_time']
+            uncertainty = item['uncertainty_sec']+abs(ds)*item['rate_uncertainty']
+            if abs(ds)<=max_distance and uncertainty<=radius:
+                bounded.append((item,ds,uncertainty,priority))
+    if bounded:
+        chosen,ds,uncertainty,_ = min(bounded,key=lambda value:(
+            abs(value[1]),value[3],value[0]['source_time'],value[0]['id']))
+        return {**chosen,'reference_hint':chosen['reference_hint']+chosen['rate_hint']*ds,
+                'hint_uncertainty_sec':uncertainty},None
+    return None,'NO_BOUNDED_LOCAL_SOURCE_HINT'
 
 
 def _consistent(event, proposal, sr, window):
@@ -292,7 +315,7 @@ def _consistent(event, proposal, sr, window):
 
 def propose_stable_coarse(reference_pcm,target_pcm,sample_rate,spectral_observations,*,progress=None,
                           observer=None,max_seed_queries=256,max_verification_queries=64,
-                          verification_interval_sec=30.,window_sec=6.,search_radius_sec=.25,
+                          verification_interval_sec=30.,window_sec=12.,search_radius_sec=.25,
                           max_hint_distance_sec=60.,reference_channels=None,target_channels=None):
     """Measure source clocks, then propose one guarded constant-clock plan.
 

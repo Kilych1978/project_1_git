@@ -197,6 +197,8 @@ def main():
     print("CONFIDENCE CLASSIFICATION")
     print("=" * 78)
     print()
+    if analysis.get('coarse_evidence') is not None:
+        print('Здесь оцениваются общие звуковые признаки. Совпадение PCM проверяется отдельно.')
     print(f"STRONG      : {strong_count}")
     print(f"ACCEPTABLE  : {acceptable_count}")
     print(f"WEAK        : {weak_count}")
@@ -650,6 +652,15 @@ def main():
         validation_results,
         final_sync_map,
     )
+
+    # Do not offer an APPLY operation which the native renderer must refuse.
+    # Reuse source observations for the refusal report; no new output or
+    # redundant full source decode is needed to reject a variable clock.
+    from preapply_guard import reject_unrenderable_preapply
+    if reject_unrenderable_preapply(
+            selected, final_sync_map, dense_candidate_validation_results, output_dir):
+        create_russian_report_copies(output_dir)
+        return
 
     print()
     print("=" * 78)

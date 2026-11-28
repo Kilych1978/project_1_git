@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 
-from stable_coarse_proposal import propose_stable_coarse, propose_stable_coarse_from_banks
+from stable_coarse_proposal import propose_stable_coarse, propose_stable_coarse_from_banks, _nearest_hint
 
 
 SR = 4000
@@ -34,6 +34,7 @@ class Observer:
         self.calls=[]
 
     def __call__(self, reference,target,sample_rate,source_time,reference_hint,**kwargs):
+        from raw_clock_observer import measurement_protocol
         self.calls.append(dict(source=source_time,hint=reference_hint,**copy.deepcopy(kwargs)))
         if reference.flags.writeable or target.flags.writeable:
             raise AssertionError('The orchestration exposed writable source PCM.')
@@ -45,7 +46,11 @@ class Observer:
                     rate_uncertainty=.00001,score=.93,margin=.3,
                     frozen_pair_band=dict(reference_channel=0,target_channel=0,band='high'),
                     proof=dict(central_event=dict(target_time=source_time,reference_time=reference_time,
-                                                   verified=True)))
+                                                   verified=True),
+                               measurement_protocol=measurement_protocol(
+                                   source_time,reference_hint,kwargs['rate_hint'],kwargs['window_sec'],
+                                   kwargs['search_radius_sec'],min(.4,kwargs['window_sec']/15),sample_rate,
+                                   len(target)/sample_rate,len(reference)/sample_rate)))
         return result if self.modify is None else self.modify(source_time,result,self.calls)
 
 
@@ -71,9 +76,66 @@ class StableCoarseProposalTests(unittest.TestCase):
         for i,row in enumerate(verify):
             self.assertTrue(all(abs(row['source_time']-s)>=6+2*(.25/.92+.25)-1e-9 for s in train))
             self.assertTrue(all(abs(row['reference_hint']-old['reference_hint'])>=7.-1e-9 for old in verify[:i]))
-            self.assertEqual(row['candidate_pairs'],[dict(reference_channel=0,target_channel=0,band='high')])
+            if row['hint_basis']=='CONFIRMED_ORIGINAL_RAW_EVENT':
+                self.assertEqual(row['candidate_pairs'],[dict(reference_channel=0,target_channel=0,band='high')])
+            else:
+                self.assertEqual(row['hint_basis'],'ORIGINAL_SPECTRAL_SOURCE_EVENT')
+                self.assertIsNone(row['candidate_pairs'])
         self.assertEqual(len(observed.calls),len(train)+len(verify))
         self.assertTrue(all(r['evidence_kind']=='raw_pcm_clock' for r in result['raw_observations']))
+
+    def test_distant_raw_match_cannot_disable_bounded_spectral_source_hint(self):
+        raw=[dict(id='raw:far',status='CONFIRMED',target_time=1000.,reference_time=1000.2,
+                  rate=1.,uncertainty_sec=.0002,rate_uncertainty=.00001,
+                  frozen_pair_band=dict(reference_channel=0,target_channel=0,band='high'))]
+        spectral=[dict(id='source:near',source_time=30.,reference_hint=30.2,rate_hint=1.,
+                       uncertainty_sec=.020,rate_uncertainty=.001,candidate_pairs=[(1,0)],
+                       hint_basis='ORIGINAL_SPECTRAL_SOURCE_EVENT')]
+        hint,reason=_nearest_hint(35.,raw,spectral,.25,60.,6.)
+        self.assertIsNone(reason)
+        self.assertEqual(hint['id'],'source:near')
+        self.assertAlmostEqual(hint['reference_hint'],35.2)
+        self.assertEqual(hint['candidate_pairs'],[(1,0)])
+        self.assertIsNone(hint['frozen_pair_band'])
+        self.assertAlmostEqual(hint['hint_uncertainty_sec'],.025)
+
+    def test_nearest_bounded_source_hint_avoids_extrapolating_raw_across_unknown_edit(self):
+        raw=[dict(id='raw:left',status='CONFIRMED',target_time=10.,reference_time=10.2,
+                  rate=1.,uncertainty_sec=.0002,rate_uncertainty=.00001,
+                  frozen_pair_band=dict(reference_channel=0,target_channel=0,band='high'))]
+        spectral=[dict(id='source:right',source_time=45.,reference_hint=50.0,rate_hint=1.,
+                       uncertainty_sec=.020,rate_uncertainty=.001,candidate_pairs=[(1,0)],
+                       hint_basis='ORIGINAL_SPECTRAL_SOURCE_EVENT')]
+        hint,reason=_nearest_hint(40.,raw,spectral,.25,60.,6.)
+        self.assertIsNone(reason)
+        self.assertEqual(hint['hint_basis'],'ORIGINAL_SPECTRAL_SOURCE_EVENT')
+        self.assertAlmostEqual(hint['reference_hint'],45.)
+        self.assertIsNone(hint['frozen_pair_band'])
+
+    def test_nearest_unbounded_hint_does_not_erase_other_bounded_original_evidence(self):
+        raw=[dict(id='raw:uncertain',status='CONFIRMED',target_time=90.,reference_time=90.2,
+                  rate=1.,uncertainty_sec=.24,rate_uncertainty=.01,frozen_pair_band={}),
+             dict(id='raw:bounded',status='CONFIRMED',target_time=80.,reference_time=80.2,
+                  rate=1.,uncertainty_sec=.001,rate_uncertainty=.001,
+                  frozen_pair_band=dict(reference_channel=0,target_channel=0,band='high'))]
+        hint,reason=_nearest_hint(100.,raw,[],.25,60.,6.)
+        self.assertIsNone(reason)
+        self.assertEqual(hint['id'],'raw:bounded')
+        self.assertEqual(hint['frozen_pair_band']['band'],'high')
+        self.assertAlmostEqual(hint['hint_uncertainty_sec'],.021)
+
+    def test_raw_breaks_distance_tie_and_keeps_its_own_frozen_pair_only(self):
+        raw=[dict(id='raw:same',status='CONFIRMED',target_time=30.,reference_time=30.2,
+                  rate=1.,uncertainty_sec=.0002,rate_uncertainty=.00001,
+                  frozen_pair_band=dict(reference_channel=0,target_channel=0,band='high'))]
+        spectral=[dict(id='source:same',source_time=30.,reference_hint=30.22,rate_hint=1.,
+                       uncertainty_sec=.020,rate_uncertainty=.001,candidate_pairs=[(1,0)],
+                       hint_basis='ORIGINAL_SPECTRAL_SOURCE_EVENT')]
+        hint,reason=_nearest_hint(35.,raw,spectral,.25,60.,6.)
+        self.assertIsNone(reason)
+        self.assertEqual(hint['id'],'raw:same')
+        self.assertAlmostEqual(hint['reference_hint'],35.2)
+        self.assertEqual(hint['frozen_pair_band']['reference_channel'],0)
 
     def test_pal_rate_hint_is_preserved_and_not_fitted_from_spectral_offsets(self):
         for rate in (.96,1.04):
@@ -220,6 +282,21 @@ class StableCoarseProposalTests(unittest.TestCase):
         self.assertEqual(sum(call['source']==75. for call in observer.calls),1)
         self.assertEqual(len(result['eligibility']['protocol_error_ids']),1)
 
+    def test_old_or_missing_full_footprint_proof_cannot_certify_new_raw_events(self):
+        for mode in ('missing','old_six_seconds','false_flag','hidden_overlap'):
+            with self.subTest(mode=mode):
+                def modify(source,result,calls):
+                    protocol=result['proof']['measurement_protocol']
+                    if mode=='missing':result['proof'].pop('measurement_protocol')
+                    elif mode=='old_six_seconds':protocol['window_sec']=6.
+                    elif mode=='false_flag':protocol['event_measurements_disjoint']=False
+                    else:protocol['events'][1]['source']=protocol['events'][0]['source'][:]
+                    return result
+                result=self.run_clock(Observer(modify=modify))
+                self.assertIsNone(result['plan_candidate'])
+                self.assertEqual(result['eligibility']['confirmed_raw_train'],0)
+                self.assertIn('RAW_OBSERVER_PROTOCOL_ERROR',result['eligibility']['reasons'])
+
     def test_unknown_source_event_and_prediction_only_rows_are_never_raw_seeds(self):
         observer=Observer()
         hints=[dict(status='CONFIRMED',target_time=15.,source_event_time=None,reference_time=15.2),
@@ -277,7 +354,10 @@ class StableCoarseProposalTests(unittest.TestCase):
         hints=seeds(rate=rate,intercept=intercept+.01)
         result=propose_stable_coarse(reference,target,sr,hints,reference_channels=['FL'],target_channels=['FL'])
         self.assertEqual(result['status'],'SINGLE_STABLE_CLOCK_CANDIDATE',result['reason'])
-        self.assertEqual(result['eligibility']['verification_time_bins'],list(range(6)))
+        # Wider full PCM footprints consume the first bin's independent
+        # material as TRAIN. Five VERIFY bins still exceed the unchanged 80%.
+        self.assertEqual(result['eligibility']['verification_time_bins'],[1,2,3,4,5])
+        self.assertGreaterEqual(result['eligibility']['verification_time_bin_fraction'],.8)
         clock=result['plan_candidate']['clocks'][0]
         self.assertAlmostEqual(clock['rate'],rate,delta=2e-6)
         self.assertAlmostEqual(clock['intercept_sec'],intercept,delta=.0002)

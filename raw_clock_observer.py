@@ -17,6 +17,85 @@ from clock_edit_refinement import _Audio, _MIN_SCORE, _MIN_MARGIN, _MIN_ENERGY
 
 
 _RAW_CONSENSUS_SEC = .012
+_TRAIN_FRACTIONS = np.array([-.45,-.15,.15,.45])
+_HOLD_FRACTIONS = np.array([-.30,0.,.30])
+_FILTER_MARGIN_SEC = .25
+_SUPPORTED_RATE_BOUNDS = (.92,1.08)
+
+
+def _read_interval(center, half, sample_rate, duration):
+    """Conservative native sample reads, including floor/ceil rounding."""
+    frames = round(duration*sample_rate)
+    first = max(0,min(frames,math.floor((center-half)*sample_rate)-1))
+    last = max(first,min(frames,math.ceil((center+half)*sample_rate)+1))
+    return [first/sample_rate,last/sample_rate]
+
+
+def measurement_protocol(source_time, reference_hint, rate_hint, window_sec,
+                         radius, width, sample_rate, source_duration, reference_duration):
+    """Certify nonoverlapping event reads before choosing a pair or clock.
+
+    Forward templates, full reference searches, inverse templates/searches,
+    the 250 ms filter padding and native rounding are included. A separate
+    post-validation repeat veto may reuse the source context; it adds no
+    independent evidence and never selects or changes the fitted model.
+    """
+    low,high = _SUPPORTED_RATE_BOUNDS
+    analysis_rate = min(sample_rate,12000)
+    peak_rounding = high/analysis_rate
+    events = []
+    for role,fractions in (('TRAIN',_TRAIN_FRACTIONS),('HOLD',_HOLD_FRACTIONS)):
+        for index,fraction in enumerate(fractions):
+            source = float(source_time+window_sec*fraction)
+            reference = float(reference_hint+rate_hint*(source-source_time))
+            if role=='TRAIN':
+                source_half = width/2+_FILTER_MARGIN_SEC
+                reference_half = radius+rate_hint*width/2+_FILTER_MARGIN_SEC
+            else:
+                # The reverse source search has radius/rate and width/rate.
+                # Its reference template can be centred anywhere in the full
+                # forward search, including sub-sample peak interpolation.
+                source_half = (radius+width/2)/low+_FILTER_MARGIN_SEC
+                reference_half = radius+max(1.,high)*width/2+_FILTER_MARGIN_SEC+peak_rounding
+            events.append(dict(role=role,index=index,source_time=source,reference_hint=reference,
+                source=_read_interval(source,source_half,sample_rate,source_duration),
+                reference=_read_interval(reference,reference_half,sample_rate,reference_duration)))
+    overlaps = []
+    for left,right in itertools.combinations(events,2):
+        for axis in ('source','reference'):
+            begin,end = max(left[axis][0],right[axis][0]),min(left[axis][1],right[axis][1])
+            if end-begin>1e-10:
+                overlaps.append(dict(axis=axis,left_role=left['role'],left_index=left['index'],
+                    right_role=right['role'],right_index=right['index'],interval_sec=[begin,end]))
+    return dict(version=2,window_sec=float(window_sec),template_window_sec=float(width),
+                training_fractions=_TRAIN_FRACTIONS.tolist(),holdout_fractions=_HOLD_FRACTIONS.tolist(),
+                filter_padding_sec=_FILTER_MARGIN_SEC,native_rounding_guard_samples=1,
+                supported_forward_rate_bounds=list(_SUPPORTED_RATE_BOUNDS),
+                forward_search_radius_sec=float(radius),inverse_source_search_radius_upper_sec=float(radius/low),
+                event_measurements_disjoint=not overlaps,events=events,overlaps=overlaps,
+                scope='TRAIN/HOLD event measurements only: all forward/inverse PCM reads including filtering and searches.')
+
+
+def _training_support(points, model, window):
+    usable = [row for row in points if row is not None and row['verified_peak']]
+    span = float(np.ptp([row['target_time'] for row in usable])) if len(usable)>1 else 0.
+    return dict(unique_training_points=len(usable),unique_training_span_sec=span,
+                required_training_points=3,required_training_span_sec=window*.45,
+                model_established=model is not None)
+
+
+def _training_failure(proof, conflicts):
+    """Missing support is never upgraded into evidence of a contrary clock."""
+    support = proof.get('training_support',{})
+    reason = 'NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS'
+    if conflicts:
+        proof = {**proof,'contradictory_training_models':conflicts}
+        reason = 'INCONSISTENT_RAW_TRAINING_CLOCKS'
+    elif support.get('unique_training_points',0)>=3:
+        reason = ('INSUFFICIENT_RAW_TRAINING_SPAN'
+                  if support['unique_training_span_sec']<support['required_training_span_sec']
+                  else 'NO_SUPPORTED_RAW_TRAINING_CLOCK')
+    return dict(status='AMBIGUOUS' if conflicts else 'UNVERIFIABLE',reason=reason,proof=proof)
 
 
 def _peak(source, reference, source_time, reference_hint, rate, radius, width,
@@ -188,7 +267,7 @@ def _candidates(candidate_pairs, reference, source):
 
 
 def measure_raw_clock(reference_pcm, target_pcm, sample_rate, source_time, reference_hint,
-                      rate_hint=1., search_radius_sec=.25, window_sec=6., candidate_pairs=None):
+                      rate_hint=1., search_radius_sec=.25, window_sec=12., candidate_pairs=None):
     """Measure SOURCE S -> REFERENCE R without consulting an output map.
 
     candidate_pairs may contain (reference_channel,target_channel[,band]) or
@@ -211,10 +290,15 @@ def measure_raw_clock(reference_pcm, target_pcm, sample_rate, source_time, refer
     reference,source = _Audio(reference_pcm,sample_rate),_Audio(target_pcm,sample_rate)
     candidates = _candidates(candidate_pairs,reference,source)
     width = min(.4,window_sec/15)
-    train_times = source_time+window_sec*np.array([-5,-3,-1,1,3,5])/12
-    hold_times = source_time+window_sec*np.array([-4,-2,0,2,4])/12
+    protocol = measurement_protocol(source_time,reference_hint,rate_hint,window_sec,search_radius_sec,
+                                    width,sample_rate,source.duration,reference.duration)
+    result['proof']['measurement_protocol'] = protocol
+    if not protocol['event_measurements_disjoint']:
+        return {**result,'reason':'RAW_EVENT_MEASUREMENT_FOOTPRINTS_OVERLAP'}
+    train_times = source_time+window_sec*_TRAIN_FRACTIONS
+    hold_times = source_time+window_sec*_HOLD_FRACTIONS
     proposals = []
-    ambiguous = False
+    conflicts = []
     diagnostic = None
     for rc,tc,name,band in candidates:
         records = [_peak(source,reference,float(s),reference_hint+rate_hint*(s-source_time),rate_hint,
@@ -228,18 +312,22 @@ def measure_raw_clock(reference_pcm, target_pcm, sample_rate, source_time, refer
             diagnostic = (quality,{'training':records,'training_source_times':train_times.tolist(),
                 'training_diagnostic_pair_band':{'reference_channel':rc,'target_channel':tc,'band':name,
                                                   'frequency_range_hz':list(band)},
-                'source_time_fixed':source_time,'reference_hint_independent':reference_hint})
+                'source_time_fixed':source_time,'reference_hint_independent':reference_hint,
+                'measurement_protocol':protocol,
+                'training_support':_training_support(records,model,window_sec)})
         if model is None:
-            ambiguous |= len(usable)>=3
+            # Passing three local peak gates does not establish a clock when
+            # their temporal support is too short. No fitted opposing clock
+            # exists here, so this is missing evidence, not a global veto.
             continue
         if model['contradictory_training_points']:
-            ambiguous = True
+            conflicts.append({'training_model':model,'training':records,
+                              'reference_channel':rc,'target_channel':tc,'band':name})
             continue
         proposals.append((model,rc,tc,name,band,records))
     if not proposals:
-        return {**result,'status':'AMBIGUOUS' if ambiguous else 'UNVERIFIABLE',
-                'proof':{} if diagnostic is None else diagnostic[1],
-                'reason':'INCONSISTENT_RAW_TRAINING_CLOCKS' if ambiguous else 'NO_UNIQUE_COMMON_RAW_TRAINING_WINDOWS'}
+        proof = {'measurement_protocol':protocol} if diagnostic is None else diagnostic[1]
+        return {**result,**_training_failure(proof,conflicts)}
     proposals.sort(key=lambda p:(p[0]['training_points'],p[0]['training_score'],p[0]['training_margin']),reverse=True)
     model,rc,tc,name,band,training = proposals[0]
     frozen = {'reference_channel':rc,'target_channel':tc,'band':name,
@@ -248,14 +336,13 @@ def measure_raw_clock(reference_pcm, target_pcm, sample_rate, source_time, refer
     result['proof'] = {'training':training,'training_model':model,'source_time_fixed':source_time,
                        'training_source_times':train_times.tolist(),
                        'reference_hint_independent':reference_hint,'window_sec':window_sec,
-                       'template_window_sec':width,'pair_and_band_selected_on':'TRAIN_ONLY'}
+                       'template_window_sec':width,'pair_and_band_selected_on':'TRAIN_ONLY',
+                       'measurement_protocol':protocol}
     for rival,*_ in proposals[1:]:
         tolerance = model['uncertainty_sec']+rival['uncertainty_sec']+_RAW_CONSENSUS_SEC
         disagreement = abs(rival['reference_at_source']-model['reference_at_source'])+window_sec/2*abs(rival['rate']-model['rate'])
         if rival['training_points']>=model['training_points'] and rival['training_score']>=model['training_score']-.05 and disagreement>tolerance:
             return {**result,'status':'AMBIGUOUS','reason':'PHYSICAL_TRAINING_PROPOSALS_DISAGREE'}
-    if _source_repeat(source,source_time,window_sec,tc,band):
-        return {**result,'status':'AMBIGUOUS','reason':'REPEATING_SOURCE_WINDOW_IS_NOT_A_UNIQUE_CLOCK'}
     holds=[]
     for s in hold_times:
         row = _peak(source,reference,float(s),reference_hint+rate_hint*(s-source_time),model['rate'],
@@ -278,7 +365,7 @@ def measure_raw_clock(reference_pcm, target_pcm, sample_rate, source_time, refer
             row['verified'] = bool(back is not None and back['verified_peak'] and abs(error)<=tolerance)
         holds.append(row)
     result['proof']['holdouts'] = holds
-    center = holds[2]
+    center = holds[1]
     result['proof']['central_event'] = center
     if 'score' in center:
         result.update(score=float(center['score']),margin=float(center['margin']))
@@ -294,6 +381,10 @@ def measure_raw_clock(reference_pcm, target_pcm, sample_rate, source_time, refer
            >max(_RAW_CONSENSUS_SEC,h.get('prediction_tolerance_sec',0.))]
     if bad:
         return {**result,'status':'AMBIGUOUS','reason':'STRONG_HOLDOUTS_CONTRADICT_ONE_AFFINE_CLOCK'}
+    result['proof']['post_validation_uniqueness_veto'] = dict(
+        reads_full_source_context=True,adds_independent_evidence=False,retunes_model=False)
+    if _source_repeat(source,source_time,window_sec,tc,band):
+        return {**result,'status':'AMBIGUOUS','reason':'REPEATING_SOURCE_WINDOW_IS_NOT_A_UNIQUE_CLOCK'}
     uncertainty = max(1/source.analysis_rate,model['uncertainty_sec'],
                       max(abs(h['prediction_error_sec']) for h in accepted),
                       max(h['peak_uncertainty_sec'] for h in accepted),
