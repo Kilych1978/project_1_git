@@ -1,0 +1,2302 @@
+{
+  "schema": 1,
+  "date": "2026-11-28",
+  "kind": "actual_processed_music_vs_reference_diagnostics",
+  "sample_format": "PCM16",
+  "sample_rate_hz": 48000,
+  "channels": 6,
+  "processed_channel_mask": "UNKNOWN_PHYSICAL_INDICES_ONLY",
+  "clip_absolute_seconds": [
+    1357.0,
+    1377.0
+  ],
+  "complaint_absolute_seconds": [
+    1359.0,
+    1375.0
+  ],
+  "training_absolute_seconds": [
+    [
+      1357.0,
+      1359.0
+    ],
+    [
+      1375.0,
+      1377.0
+    ]
+  ],
+  "causal_before_available": false,
+  "new_AC3_used_as_causal_before": false,
+  "full_file_cryptographic_identity_verified": false,
+  "frequency_unit": "Hz",
+  "phase_frequency_difference_unit": "cents = 1200*log2(f_processed/f_reference)",
+  "pitch_metric_scope": "Band-limited instantaneous phase-frequency diagnostic, not a subjective perceived-pitch score. Reference support selected independently of processed failures.",
+  "per_line_diagnostics": [
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 835.693359375,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 2.1864166666666667,
+      "frequency_difference_cents_median": -0.12492403316694235,
+      "frequency_difference_cents_p01_p99": [
+        -7.623379601944099,
+        9.031745452409691
+      ],
+      "centered_frequency_difference_rms_cents": 5.292653967259043,
+      "local_complex_coherence_median": 0.9837740339805038,
+      "local_complex_coherence_p05": 0.5377846416954755,
+      "level_ratio_db_p05_p95": [
+        -2.0486998857212955,
+        1.0759643430265236
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.9491153733201807
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 662.109375,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 6.027583333333333,
+      "frequency_difference_cents_median": -0.051898930135411386,
+      "frequency_difference_cents_p01_p99": [
+        -27.690505347605267,
+        26.20103108692425
+      ],
+      "centered_frequency_difference_rms_cents": 8.16639894643601,
+      "local_complex_coherence_median": 0.9956431414214078,
+      "local_complex_coherence_p05": 0.4136596005730079,
+      "level_ratio_db_p05_p95": [
+        -9.14852568626893,
+        1.319045561417777
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.28168197482146706
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 885.498046875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 3.6729166666666666,
+      "frequency_difference_cents_median": -0.05578012331700335,
+      "frequency_difference_cents_p01_p99": [
+        -14.40760081000767,
+        11.00317387514935
+      ],
+      "centered_frequency_difference_rms_cents": 4.098828239143058,
+      "local_complex_coherence_median": 0.9494225577298003,
+      "local_complex_coherence_p05": 0.41931322477600663,
+      "level_ratio_db_p05_p95": [
+        -5.225555302407513,
+        1.387906999831418
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8371707758405235
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 440.91796875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 4.251,
+      "frequency_difference_cents_median": -0.07232951138591068,
+      "frequency_difference_cents_p01_p99": [
+        -27.338356011133037,
+        24.005386758639442
+      ],
+      "centered_frequency_difference_rms_cents": 7.793254335604977,
+      "local_complex_coherence_median": 0.9817199842419384,
+      "local_complex_coherence_p05": 0.4461268513204681,
+      "level_ratio_db_p05_p95": [
+        -5.440368259783914,
+        1.3476470222886774
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.978136051457487
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 625.48828125,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 4.3615,
+      "frequency_difference_cents_median": -0.03688939903125142,
+      "frequency_difference_cents_p01_p99": [
+        -7.298775044436887,
+        11.818231099715385
+      ],
+      "centered_frequency_difference_rms_cents": 2.9620479520596503,
+      "local_complex_coherence_median": 0.9998612460348827,
+      "local_complex_coherence_p05": 0.685864213379477,
+      "level_ratio_db_p05_p95": [
+        -1.9942777230820778,
+        1.3788848504385223
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8431927614756277
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 788.0859375,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 2.6438333333333333,
+      "frequency_difference_cents_median": -0.07588106678281362,
+      "frequency_difference_cents_p01_p99": [
+        -10.833680299679486,
+        11.018559137443777
+      ],
+      "centered_frequency_difference_rms_cents": 6.24054792205239,
+      "local_complex_coherence_median": 0.9903607023739812,
+      "local_complex_coherence_p05": 0.30019551809973627,
+      "level_ratio_db_p05_p95": [
+        -5.136765171601845,
+        1.6436648071111954
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.828058538106604
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 330.322265625,
+      "band_halfwidth_hz": 6.6064453125,
+      "reference_supported_seconds": 9.065166666666666,
+      "frequency_difference_cents_median": -0.04484826457785465,
+      "frequency_difference_cents_p01_p99": [
+        -17.724566813934878,
+        19.399215709095838
+      ],
+      "centered_frequency_difference_rms_cents": 9.392104889082642,
+      "local_complex_coherence_median": 0.9991712488792497,
+      "local_complex_coherence_p05": 0.5607885357003443,
+      "level_ratio_db_p05_p95": [
+        -2.8245134011381854,
+        1.5487321196815849
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.9449711562729668
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 495.1171875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 2.809083333333333,
+      "frequency_difference_cents_median": -0.04776894586470484,
+      "frequency_difference_cents_p01_p99": [
+        -12.807997363738094,
+        7.293326763005572
+      ],
+      "centered_frequency_difference_rms_cents": 2.1620861888934098,
+      "local_complex_coherence_median": 0.9998911586726831,
+      "local_complex_coherence_p05": 0.9204006688675187,
+      "level_ratio_db_p05_p95": [
+        -0.4235004180858644,
+        0.963115675739264
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8916960427690827
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 990.234375,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 3.3215,
+      "frequency_difference_cents_median": -0.04244596805464719,
+      "frequency_difference_cents_p01_p99": [
+        -11.121817710810118,
+        7.658712517420635
+      ],
+      "centered_frequency_difference_rms_cents": 4.059439460793436,
+      "local_complex_coherence_median": 0.9998699221622096,
+      "local_complex_coherence_p05": 0.5903130797454599,
+      "level_ratio_db_p05_p95": [
+        -2.4002055727373306,
+        1.050509589212732
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.7852135201437297
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 524.4140625,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 4.8485,
+      "frequency_difference_cents_median": -0.019018965623930975,
+      "frequency_difference_cents_p01_p99": [
+        -12.595949174018754,
+        21.138513031925385
+      ],
+      "centered_frequency_difference_rms_cents": 5.07196563817579,
+      "local_complex_coherence_median": 0.9994900001454746,
+      "local_complex_coherence_p05": 0.6698339410099886,
+      "level_ratio_db_p05_p95": [
+        -1.7394944109310817,
+        1.5299260958007195
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8449943075214035
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 938.232421875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 1.3345833333333332,
+      "frequency_difference_cents_median": -0.0690462768162926,
+      "frequency_difference_cents_p01_p99": [
+        -35.25343943143722,
+        22.51612244941424
+      ],
+      "centered_frequency_difference_rms_cents": 8.392759336097965,
+      "local_complex_coherence_median": 0.9150981174581295,
+      "local_complex_coherence_p05": 0.16957858392261957,
+      "level_ratio_db_p05_p95": [
+        -12.239352754257778,
+        1.0882051245557227
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8245826475180631
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 1661.1328125,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 1.0878333333333334,
+      "frequency_difference_cents_median": -0.05571626010566638,
+      "frequency_difference_cents_p01_p99": [
+        -7.969009460989053,
+        0.46200777309037727
+      ],
+      "centered_frequency_difference_rms_cents": 1.9321459936591092,
+      "local_complex_coherence_median": 0.9994181925993977,
+      "local_complex_coherence_p05": 0.24807456840910067,
+      "level_ratio_db_p05_p95": [
+        -4.293439834218178,
+        0.6337931057352527
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.963055820461868
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 166.259765625,
+      "band_halfwidth_hz": 4.0,
+      "reference_supported_seconds": 1.5815833333333333,
+      "frequency_difference_cents_median": -0.02699028851795782,
+      "frequency_difference_cents_p01_p99": [
+        -0.5024348374051183,
+        0.26020965255555734
+      ],
+      "centered_frequency_difference_rms_cents": 0.18725440918287076,
+      "local_complex_coherence_median": 0.9999454982127312,
+      "local_complex_coherence_p05": 0.9984886366891126,
+      "level_ratio_db_p05_p95": [
+        -0.4473895215057223,
+        0.9315826338179775
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.20814924850125555
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 702.392578125,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 0.9471666666666667,
+      "frequency_difference_cents_median": -0.010294634351526607,
+      "frequency_difference_cents_p01_p99": [
+        -1.208923489343782,
+        2.595591191799425
+      ],
+      "centered_frequency_difference_rms_cents": 0.638907912867772,
+      "local_complex_coherence_median": 0.9996594188285735,
+      "local_complex_coherence_p05": 0.9781650270332238,
+      "level_ratio_db_p05_p95": [
+        -0.3498770444676941,
+        1.4603481240774632
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.027311988065464435
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 247.55859375,
+      "band_halfwidth_hz": 4.951171875,
+      "reference_supported_seconds": 0.8738333333333334,
+      "frequency_difference_cents_median": -0.05230117665783854,
+      "frequency_difference_cents_p01_p99": [
+        -0.8114522400731347,
+        55.54017550441798
+      ],
+      "centered_frequency_difference_rms_cents": 9.922327844548768,
+      "local_complex_coherence_median": 0.9999146856742624,
+      "local_complex_coherence_p05": 0.3592144758287693,
+      "level_ratio_db_p05_p95": [
+        -4.43364693718847,
+        1.686063645470379
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.9989059077898466
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 1489.74609375,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 1.1758333333333333,
+      "frequency_difference_cents_median": -0.05056509947309338,
+      "frequency_difference_cents_p01_p99": [
+        -1.5720309743097987,
+        14.055724234746105
+      ],
+      "centered_frequency_difference_rms_cents": 2.2950989237125414,
+      "local_complex_coherence_median": 0.9997040034737179,
+      "local_complex_coherence_p05": 0.6047938823895687,
+      "level_ratio_db_p05_p95": [
+        -0.637383415851218,
+        1.141765240507413
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8450453186629632
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 1326.416015625,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 2.4611666666666667,
+      "frequency_difference_cents_median": -0.030137324374620862,
+      "frequency_difference_cents_p01_p99": [
+        -8.261984710183544,
+        16.098900348036675
+      ],
+      "centered_frequency_difference_rms_cents": 3.9657593558837942,
+      "local_complex_coherence_median": 0.9023279941260725,
+      "local_complex_coherence_p05": 0.2428726639764486,
+      "level_ratio_db_p05_p95": [
+        -7.116686075704449,
+        1.4405348946805563
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8862871412420542
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 557.373046875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 2.2630833333333333,
+      "frequency_difference_cents_median": -0.6346205942746455,
+      "frequency_difference_cents_p01_p99": [
+        -26.600073469564663,
+        12.534998062196442
+      ],
+      "centered_frequency_difference_rms_cents": 12.054909110236403,
+      "local_complex_coherence_median": 0.976210124818253,
+      "local_complex_coherence_p05": 0.3684927109223817,
+      "level_ratio_db_p05_p95": [
+        -2.1810109900409755,
+        2.9080132453785605
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.5942103512481788
+    },
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "reference_selected_line_hz": 1178.466796875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 1.94625,
+      "frequency_difference_cents_median": -0.0397881194420816,
+      "frequency_difference_cents_p01_p99": [
+        -0.6504428753329152,
+        0.5709284189244929
+      ],
+      "centered_frequency_difference_rms_cents": 0.2503929812331754,
+      "local_complex_coherence_median": 0.9988930398455164,
+      "local_complex_coherence_p05": 0.9922928314258083,
+      "level_ratio_db_p05_p95": [
+        -0.8115083649532084,
+        0.8810994317661633
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.4079699714138161
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 835.693359375,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 2.1858333333333335,
+      "frequency_difference_cents_median": -0.11965203787161509,
+      "frequency_difference_cents_p01_p99": [
+        -7.13319155965719,
+        9.017009129365016
+      ],
+      "centered_frequency_difference_rms_cents": 5.375965673720769,
+      "local_complex_coherence_median": 0.9840104878587259,
+      "local_complex_coherence_p05": 0.5379027155845688,
+      "level_ratio_db_p05_p95": [
+        -2.0659345912459557,
+        1.0611628200276801
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.9463772749119822
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 662.109375,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 6.03925,
+      "frequency_difference_cents_median": -0.05438975041518865,
+      "frequency_difference_cents_p01_p99": [
+        -27.625306568620832,
+        26.5495433627963
+      ],
+      "centered_frequency_difference_rms_cents": 8.178915720056176,
+      "local_complex_coherence_median": 0.9956766750755995,
+      "local_complex_coherence_p05": 0.40706495956931943,
+      "level_ratio_db_p05_p95": [
+        -9.188477427143155,
+        1.3064646959248174
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.28639108007465797
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 885.498046875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 3.65525,
+      "frequency_difference_cents_median": -0.057159494501406394,
+      "frequency_difference_cents_p01_p99": [
+        -14.286925166678246,
+        10.989312120153908
+      ],
+      "centered_frequency_difference_rms_cents": 4.104062258433697,
+      "local_complex_coherence_median": 0.9491019130494894,
+      "local_complex_coherence_p05": 0.4191092331594196,
+      "level_ratio_db_p05_p95": [
+        -5.210533248266678,
+        1.3583438744256207
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8370683632805384
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 440.91796875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 4.250666666666667,
+      "frequency_difference_cents_median": -0.06811300822300098,
+      "frequency_difference_cents_p01_p99": [
+        -27.421841104134867,
+        24.145984023227822
+      ],
+      "centered_frequency_difference_rms_cents": 7.745322452474677,
+      "local_complex_coherence_median": 0.9817378998536543,
+      "local_complex_coherence_p05": 0.4577145042531143,
+      "level_ratio_db_p05_p95": [
+        -5.468666636478612,
+        1.333280756315694
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.9774921722558632
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 625.48828125,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 4.572583333333333,
+      "frequency_difference_cents_median": -0.040287501399051656,
+      "frequency_difference_cents_p01_p99": [
+        -6.807425029554744,
+        11.49559752262906
+      ],
+      "centered_frequency_difference_rms_cents": 2.8052453901643615,
+      "local_complex_coherence_median": 0.9998654411831559,
+      "local_complex_coherence_p05": 0.6960695437495583,
+      "level_ratio_db_p05_p95": [
+        -1.6809344044620587,
+        1.3312246324749315
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8338827041764594
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 788.0859375,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 2.6453333333333333,
+      "frequency_difference_cents_median": -0.07027828864885388,
+      "frequency_difference_cents_p01_p99": [
+        -10.863526006356416,
+        11.053834997260708
+      ],
+      "centered_frequency_difference_rms_cents": 6.244075706845036,
+      "local_complex_coherence_median": 0.9902911455316286,
+      "local_complex_coherence_p05": 0.30189788080420626,
+      "level_ratio_db_p05_p95": [
+        -5.130742184742469,
+        1.631393029817654
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8347801035033388
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 330.322265625,
+      "band_halfwidth_hz": 6.6064453125,
+      "reference_supported_seconds": 9.082833333333333,
+      "frequency_difference_cents_median": -0.040258890480094615,
+      "frequency_difference_cents_p01_p99": [
+        -17.546332083398717,
+        19.284811908881878
+      ],
+      "centered_frequency_difference_rms_cents": 9.451741302845369,
+      "local_complex_coherence_median": 0.9991395175700561,
+      "local_complex_coherence_p05": 0.5606439601290965,
+      "level_ratio_db_p05_p95": [
+        -2.8370202419719517,
+        1.523193833679978
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.9501042394526813
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 495.1171875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 2.80775,
+      "frequency_difference_cents_median": -0.05089496848207788,
+      "frequency_difference_cents_p01_p99": [
+        -12.815044342583185,
+        7.3817513399666925
+      ],
+      "centered_frequency_difference_rms_cents": 2.171985873465095,
+      "local_complex_coherence_median": 0.9998866411409201,
+      "local_complex_coherence_p05": 0.9190379046772461,
+      "level_ratio_db_p05_p95": [
+        -0.42201342313953927,
+        0.972035685335179
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8901756718499855
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 990.234375,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 3.3188333333333335,
+      "frequency_difference_cents_median": -0.04443282178263222,
+      "frequency_difference_cents_p01_p99": [
+        -11.117028458877957,
+        6.820809620415554
+      ],
+      "centered_frequency_difference_rms_cents": 4.259375192284695,
+      "local_complex_coherence_median": 0.9998633072302214,
+      "local_complex_coherence_p05": 0.5831750083814433,
+      "level_ratio_db_p05_p95": [
+        -2.482726601577875,
+        1.0437759479514956
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.7644203037138115
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 524.4140625,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 4.857083333333334,
+      "frequency_difference_cents_median": -0.03030886934307987,
+      "frequency_difference_cents_p01_p99": [
+        -12.643302033821705,
+        21.11897237960352
+      ],
+      "centered_frequency_difference_rms_cents": 5.064656870142389,
+      "local_complex_coherence_median": 0.9994892373458166,
+      "local_complex_coherence_p05": 0.6688570754968289,
+      "level_ratio_db_p05_p95": [
+        -1.7472907859326172,
+        1.5159450456052763
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8452579411001612
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 166.259765625,
+      "band_halfwidth_hz": 4.0,
+      "reference_supported_seconds": 1.58225,
+      "frequency_difference_cents_median": -0.027583005916182204,
+      "frequency_difference_cents_p01_p99": [
+        -0.5620178944542829,
+        0.24189372009728768
+      ],
+      "centered_frequency_difference_rms_cents": 0.18828519771000193,
+      "local_complex_coherence_median": 0.9999505936330984,
+      "local_complex_coherence_p05": 0.9983894353924526,
+      "level_ratio_db_p05_p95": [
+        -0.48318036430588324,
+        0.9046013558678447
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.2006370332865618
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 938.232421875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 1.7641666666666667,
+      "frequency_difference_cents_median": -0.11882792091507968,
+      "frequency_difference_cents_p01_p99": [
+        -32.7950871370207,
+        17.412895799992572
+      ],
+      "centered_frequency_difference_rms_cents": 7.605068128583948,
+      "local_complex_coherence_median": 0.930813016374787,
+      "local_complex_coherence_p05": 0.14269411719918898,
+      "level_ratio_db_p05_p95": [
+        -11.23444578738684,
+        0.9466794744183562
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8349081580918442
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 702.392578125,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 0.9483333333333334,
+      "frequency_difference_cents_median": -0.05581792728874958,
+      "frequency_difference_cents_p01_p99": [
+        -1.1514334863848412,
+        2.5397050278870896
+      ],
+      "centered_frequency_difference_rms_cents": 0.6321702134255539,
+      "local_complex_coherence_median": 0.9994939460778612,
+      "local_complex_coherence_p05": 0.9787318148861444,
+      "level_ratio_db_p05_p95": [
+        -0.4175017271962866,
+        1.430650402558684
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.04171110774607026
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 1661.1328125,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 1.2241666666666666,
+      "frequency_difference_cents_median": -0.05699770894794219,
+      "frequency_difference_cents_p01_p99": [
+        -8.284680235877804,
+        0.46445697564007804
+      ],
+      "centered_frequency_difference_rms_cents": 1.8486740950489053,
+      "local_complex_coherence_median": 0.9997016874019578,
+      "local_complex_coherence_p05": 0.2813627472684952,
+      "level_ratio_db_p05_p95": [
+        -3.6590326289701673,
+        0.5716725532595378
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.9713615345616
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 247.55859375,
+      "band_halfwidth_hz": 4.951171875,
+      "reference_supported_seconds": 0.8741666666666666,
+      "frequency_difference_cents_median": -0.043587301810730936,
+      "frequency_difference_cents_p01_p99": [
+        -0.8071438759693089,
+        55.790902679937545
+      ],
+      "centered_frequency_difference_rms_cents": 9.954578054358835,
+      "local_complex_coherence_median": 0.999916611097735,
+      "local_complex_coherence_p05": 0.35778248819565484,
+      "level_ratio_db_p05_p95": [
+        -4.4308121161427225,
+        1.675519382910398
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.9988936705967035
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 557.373046875,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 2.271166666666667,
+      "frequency_difference_cents_median": -0.6543589342598428,
+      "frequency_difference_cents_p01_p99": [
+        -27.43068860592496,
+        12.483101629052964
+      ],
+      "centered_frequency_difference_rms_cents": 11.706795021872072,
+      "local_complex_coherence_median": 0.9758745611304686,
+      "local_complex_coherence_p05": 0.3623214112928673,
+      "level_ratio_db_p05_p95": [
+        -2.173410741333926,
+        2.896108143888841
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.6136415914643247
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 1489.74609375,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 1.174,
+      "frequency_difference_cents_median": -0.05377923357578367,
+      "frequency_difference_cents_p01_p99": [
+        -1.5365497708792906,
+        13.92306201134532
+      ],
+      "centered_frequency_difference_rms_cents": 2.253989172092532,
+      "local_complex_coherence_median": 0.9997112443253395,
+      "local_complex_coherence_p05": 0.6032833007324807,
+      "level_ratio_db_p05_p95": [
+        -0.6365933147891235,
+        1.1280846017670918
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.850844115009305
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 220.458984375,
+      "band_halfwidth_hz": 4.4091796875,
+      "reference_supported_seconds": 8.901833333333334,
+      "frequency_difference_cents_median": -0.46567634641213734,
+      "frequency_difference_cents_p01_p99": [
+        -41.23547611427691,
+        42.21147126992441
+      ],
+      "centered_frequency_difference_rms_cents": 13.300707960776661,
+      "local_complex_coherence_median": 0.9840412837676586,
+      "local_complex_coherence_p05": 0.4722764367270654,
+      "level_ratio_db_p05_p95": [
+        -5.76323123519652,
+        1.7365583266481
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.9146464632793226
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "reference_selected_line_hz": 1326.416015625,
+      "band_halfwidth_hz": 8.0,
+      "reference_supported_seconds": 2.460916666666667,
+      "frequency_difference_cents_median": -0.026566593787202285,
+      "frequency_difference_cents_p01_p99": [
+        -8.270600332495459,
+        15.908580516911943
+      ],
+      "centered_frequency_difference_rms_cents": 3.9739814975422356,
+      "local_complex_coherence_median": 0.9021913588334621,
+      "local_complex_coherence_p05": 0.23996004750957775,
+      "level_ratio_db_p05_p95": [
+        -7.163553892696634,
+        1.4181860678898386
+      ],
+      "saved_plan_filtered_pitch_fingerprint_correlation": 0.8800937448070407
+    }
+  ],
+  "dense_pcm_comparison": [
+    {
+      "reference_label": "FR",
+      "processed_physical_index": 1,
+      "training_median_best_ncc": 0.9618125630316201,
+      "training_median_same_time_ncc": 0.9618125630316201,
+      "training_median_lag_sec": 0.0,
+      "windows": [
+        {
+          "window_sec": 0.02,
+          "records": 3196,
+          "same_time_ncc_p01_median_p99": [
+            -0.7956884168308362,
+            0.9954589494139696,
+            0.9999681699693205
+          ],
+          "best_ncc_p01_median_p99": [
+            0.48899752937475965,
+            0.9968694972960386,
+            0.9999681699693205
+          ],
+          "ambiguous_phase_lag_fraction": 0.20869837296620777
+        },
+        {
+          "window_sec": 0.08,
+          "records": 1593,
+          "same_time_ncc_p01_median_p99": [
+            -0.7385795249852151,
+            0.9934994426231193,
+            0.9999484601334597
+          ],
+          "best_ncc_p01_median_p99": [
+            0.3377621520261274,
+            0.9935308297457707,
+            0.9999484601334597
+          ],
+          "ambiguous_phase_lag_fraction": 0.24356559949780288
+        },
+        {
+          "window_sec": 0.22,
+          "records": 789,
+          "same_time_ncc_p01_median_p99": [
+            -0.5732428371381176,
+            0.980507793350793,
+            0.9998606725066191
+          ],
+          "best_ncc_p01_median_p99": [
+            0.39079718985562223,
+            0.980507793350793,
+            0.9998606725066191
+          ],
+          "ambiguous_phase_lag_fraction": 0.2750316856780735
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_physical_index": 0,
+      "training_median_best_ncc": 0.9545004573650101,
+      "training_median_same_time_ncc": 0.9545004573650101,
+      "training_median_lag_sec": 0.0,
+      "windows": [
+        {
+          "window_sec": 0.02,
+          "records": 3196,
+          "same_time_ncc_p01_median_p99": [
+            -0.8100391680243251,
+            0.9968050517861262,
+            0.9999935843624597
+          ],
+          "best_ncc_p01_median_p99": [
+            0.48864130835031994,
+            0.9976999678495753,
+            0.9999935843624597
+          ],
+          "ambiguous_phase_lag_fraction": 0.21495619524405507
+        },
+        {
+          "window_sec": 0.08,
+          "records": 1593,
+          "same_time_ncc_p01_median_p99": [
+            -0.7434655056675584,
+            0.9949265378015774,
+            0.9999919021792639
+          ],
+          "best_ncc_p01_median_p99": [
+            0.33915697662484545,
+            0.9949265378015774,
+            0.9999919021792639
+          ],
+          "ambiguous_phase_lag_fraction": 0.23979912115505336
+        },
+        {
+          "window_sec": 0.22,
+          "records": 789,
+          "same_time_ncc_p01_median_p99": [
+            -0.5889864111419957,
+            0.9815469182115286,
+            0.9999626142390788
+          ],
+          "best_ncc_p01_median_p99": [
+            0.39736225562786764,
+            0.9815469182115286,
+            0.9999626142390788
+          ],
+          "ambiguous_phase_lag_fraction": 0.26489226869455007
+        }
+      ]
+    }
+  ],
+  "peak_saturation": {
+    "reference": [
+      {
+        "physical_channel_index": 0,
+        "sample_peak": 0.0479736328125,
+        "sample_peak_dbfs": -26.379947865126574,
+        "estimated_8x_true_peak": 0.04805429659755742,
+        "estimated_8x_true_peak_dbfs": -26.36535550842592,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      },
+      {
+        "physical_channel_index": 1,
+        "sample_peak": 0.054840087890625,
+        "sample_peak_dbfs": -25.21803715701488,
+        "estimated_8x_true_peak": 0.05492434567923206,
+        "estimated_8x_true_peak_dbfs": -25.204702163648932,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      },
+      {
+        "physical_channel_index": 2,
+        "sample_peak": 0.259857177734375,
+        "sample_peak_dbfs": -11.705305653221963,
+        "estimated_8x_true_peak": 0.26148005802139207,
+        "estimated_8x_true_peak_dbfs": -11.651228546757576,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      },
+      {
+        "physical_channel_index": 3,
+        "sample_peak": 9.1552734375e-05,
+        "sample_peak_dbfs": -80.76657360480111,
+        "estimated_8x_true_peak": 9.391196713575511e-05,
+        "estimated_8x_true_peak_dbfs": -80.54558124735789,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      },
+      {
+        "physical_channel_index": 4,
+        "sample_peak": 0.0023193359375,
+        "sample_peak_dbfs": -52.692726853578534,
+        "estimated_8x_true_peak": 0.002335650746552251,
+        "estimated_8x_true_peak_dbfs": -52.63184194852978,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      },
+      {
+        "physical_channel_index": 5,
+        "sample_peak": 0.00213623046875,
+        "sample_peak_dbfs": -53.40703789890922,
+        "estimated_8x_true_peak": 0.0021465301813585126,
+        "estimated_8x_true_peak_dbfs": -53.36526001459411,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      }
+    ],
+    "processed": [
+      {
+        "physical_channel_index": 0,
+        "sample_peak": 0.05096435546875,
+        "sample_peak_dbfs": -25.854669276242692,
+        "estimated_8x_true_peak": 0.051002751151824385,
+        "estimated_8x_true_peak_dbfs": -25.848127937715443,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      },
+      {
+        "physical_channel_index": 1,
+        "sample_peak": 0.058074951171875,
+        "sample_peak_dbfs": -24.72022293345395,
+        "estimated_8x_true_peak": 0.05812595387850483,
+        "estimated_8x_true_peak_dbfs": -24.71259814069893,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      },
+      {
+        "physical_channel_index": 2,
+        "sample_peak": 0.77569580078125,
+        "sample_peak_dbfs": -2.2061711919353657,
+        "estimated_8x_true_peak": 0.7763256485676368,
+        "estimated_8x_true_peak_dbfs": -2.1991213039792887,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      },
+      {
+        "physical_channel_index": 3,
+        "sample_peak": 0.000244140625,
+        "sample_peak_dbfs": -72.24719895935549,
+        "estimated_8x_true_peak": 0.0002443031123691959,
+        "estimated_8x_true_peak_dbfs": -72.24142000345739,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      },
+      {
+        "physical_channel_index": 4,
+        "sample_peak": 0.0029296875,
+        "sample_peak_dbfs": -50.66357403840299,
+        "estimated_8x_true_peak": 0.00299947698086251,
+        "estimated_8x_true_peak_dbfs": -50.45908933312529,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      },
+      {
+        "physical_channel_index": 5,
+        "sample_peak": 0.0029296875,
+        "sample_peak_dbfs": -50.66357403840299,
+        "estimated_8x_true_peak": 0.0029316373484303505,
+        "estimated_8x_true_peak_dbfs": -50.6577950825049,
+        "positive_PCM16_rail_samples": 0,
+        "negative_PCM16_rail_samples": 0,
+        "longest_identical_run_above_minus6db_samples": 0,
+        "interpretation": "No rail samples does not rule out clipping earlier in the chain followed by attenuation; 8x interpolation is an estimate, not an ITU true-peak certificate."
+      }
+    ]
+  },
+  "negative_time_shift_controls": [
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 835.693359375,
+      "actual_supported_seconds": 2.1864166666666667,
+      "zero_shift_fingerprint_r": 0.9491153733201807,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.03638255962737907
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.15738817242100883
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.07709188289642063
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.21647751625465766
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.17386374658528814
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.0667643278708061
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 662.109375,
+      "actual_supported_seconds": 6.027583333333333,
+      "zero_shift_fingerprint_r": 0.28168197482146706,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.03999831671972888
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.014909829384545159
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.2787003592787875
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.04845454449988079
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.02638670164748714
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.16292747857761458
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 885.498046875,
+      "actual_supported_seconds": 3.6729166666666666,
+      "zero_shift_fingerprint_r": 0.8371707758405235,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.02759779920607762
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.02516948107316897
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.07774027073777763
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.007752277245423665
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.0008361817385705346
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.09480051439409595
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 440.91796875,
+      "actual_supported_seconds": 4.251,
+      "zero_shift_fingerprint_r": 0.978136051457487,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.02843652563098367
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.05233594407883166
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.03624310092053698
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.15718436923759552
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.11291701874858358
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.004942305484232343
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 625.48828125,
+      "actual_supported_seconds": 4.3615,
+      "zero_shift_fingerprint_r": 0.8431927614756277,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.0090569696566475
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.038732115310107736
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.07905023029666307
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.06402409591081798
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.0011176118391918433
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.15960855399492463
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 788.0859375,
+      "actual_supported_seconds": 2.6438333333333333,
+      "zero_shift_fingerprint_r": 0.828058538106604,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.02013010689160125
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.13564093387047177
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.1312770854546293
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.01767037447082016
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.01249782312903608
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.028056386428501095
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 330.322265625,
+      "actual_supported_seconds": 9.065166666666666,
+      "zero_shift_fingerprint_r": 0.9449711562729668,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.011688343273921622
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.07908695399772947
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.0032709640608878246
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.0478969389542215
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.0646841415912925
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.0023106443247134993
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 495.1171875,
+      "actual_supported_seconds": 2.809083333333333,
+      "zero_shift_fingerprint_r": 0.8916960427690827,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.3369225807280172
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.0006119306769225736
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.004705864845886747
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.4135985664054694
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.012447438247478853
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.030823009803834987
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 990.234375,
+      "actual_supported_seconds": 3.3215,
+      "zero_shift_fingerprint_r": 0.7852135201437297,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.16147280988578164
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.03556483671634855
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.011657158911405561
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.22703675578387725
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.013700513173131307
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.0034150181458284675
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 524.4140625,
+      "actual_supported_seconds": 4.8485,
+      "zero_shift_fingerprint_r": 0.8449943075214035,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.08068553569025201
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.096427127318189
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.055758169203266476
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.07167898770625686
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.013389124937864314
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.2652806422264336
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 938.232421875,
+      "actual_supported_seconds": 1.3345833333333332,
+      "zero_shift_fingerprint_r": 0.8245826475180631,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.00985353730067855
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.5498417096181314
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.3907980015639172
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.10303937957017067
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.03328357117002643
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.18428795850278346
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 1661.1328125,
+      "actual_supported_seconds": 1.0878333333333334,
+      "zero_shift_fingerprint_r": 0.963055820461868,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.05753302526789239
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.01877424295435096
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.3508431592867964
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.06116835657966317
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.08160810110487145
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.23636637796928237
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 166.259765625,
+      "actual_supported_seconds": 1.5815833333333333,
+      "zero_shift_fingerprint_r": 0.20814924850125555,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.3284918295558054
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.18469425675404372
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.21313097575672796
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.10238443098955513
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.06882501189894888
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.15150354030188076
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 702.392578125,
+      "actual_supported_seconds": 0.9471666666666667,
+      "zero_shift_fingerprint_r": 0.027311988065464435,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.028774334672669627
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.004070845674550208
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.051356152325323194
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.0778966648799811
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.2145199609538785
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.11856675958483137
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 247.55859375,
+      "actual_supported_seconds": 0.8738333333333334,
+      "zero_shift_fingerprint_r": 0.9989059077898466,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.746341849353322
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.009332085604367022
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.08195034031008928
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.5779299471759245
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.009524444324604574
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.10282452265159572
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 1489.74609375,
+      "actual_supported_seconds": 1.1758333333333333,
+      "zero_shift_fingerprint_r": 0.8450453186629632,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.3002757901435278
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.010832309400824565
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.016164590720366266
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.046940874034583954
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.003463762015419542
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.003818806973356987
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 1326.416015625,
+      "actual_supported_seconds": 2.4611666666666667,
+      "zero_shift_fingerprint_r": 0.8862871412420542,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.04153721088424051
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.05649716031270064
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.1566439167208986
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.047675121496991095
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.10442447002654927
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.026661961732470735
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 557.373046875,
+      "actual_supported_seconds": 2.2630833333333333,
+      "zero_shift_fingerprint_r": 0.5942103512481788,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.006879531735101024
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.11838012471674746
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.10988747481940936
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.024909409421292623
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.02997659356840696
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 4.72820501651241e-05
+        }
+      ]
+    },
+    {
+      "reference_label": "FR",
+      "processed_label": "channel_1",
+      "frequency_hz": 1178.466796875,
+      "actual_supported_seconds": 1.94625,
+      "zero_shift_fingerprint_r": 0.4079699714138161,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.046390318842478497
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.11101290621846374
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.1568400994920425
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.09478632941310346
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.09374392037030208
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.11709776266384792
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 835.693359375,
+      "actual_supported_seconds": 2.1858333333333335,
+      "zero_shift_fingerprint_r": 0.9463772749119822,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.03682312942818231
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.155213348571606
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.07617639634086308
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.21335312746958968
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.17191822621723768
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.0661072224420152
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 662.109375,
+      "actual_supported_seconds": 6.03925,
+      "zero_shift_fingerprint_r": 0.28639108007465797,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.038698167699519885
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.014539889031358375
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.2770612871036048
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.04788350905331271
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.02613095342738943
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.16062480838344445
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 885.498046875,
+      "actual_supported_seconds": 3.65525,
+      "zero_shift_fingerprint_r": 0.8370683632805384,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.02738061927892532
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.02508022144008703
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.07723144003021798
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.007782272972300422
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.0005522990669328044
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.09631137422273796
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 440.91796875,
+      "actual_supported_seconds": 4.250666666666667,
+      "zero_shift_fingerprint_r": 0.9774921722558632,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.029795736403088982
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.053612754082010376
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.033459841869044125
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.15740567078452708
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.11150144718239248
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.005535175825004915
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 625.48828125,
+      "actual_supported_seconds": 4.572583333333333,
+      "zero_shift_fingerprint_r": 0.8338827041764594,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.009703289693965264
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.040572830386698566
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.07846599751398527
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.06557340200737856
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.0009624611911267025
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.16367158503137325
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 788.0859375,
+      "actual_supported_seconds": 2.6453333333333333,
+      "zero_shift_fingerprint_r": 0.8347801035033388,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.020165530329999445
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.13465613350015562
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.1311317308554596
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.018069131697630376
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.012355213928253467
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.029059572042426936
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 330.322265625,
+      "actual_supported_seconds": 9.082833333333333,
+      "zero_shift_fingerprint_r": 0.9501042394526813,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.010644538927484345
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.07977516785010254
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.0022443569725227146
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.04368837850017433
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.06536771513483229
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.0018474369285732747
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 495.1171875,
+      "actual_supported_seconds": 2.80775,
+      "zero_shift_fingerprint_r": 0.8901756718499855,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.3367410817608394
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.0015603467015909039
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.004509277754607856
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.41313573616109733
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.012572506171825155
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.03030699411924621
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 990.234375,
+      "actual_supported_seconds": 3.3188333333333335,
+      "zero_shift_fingerprint_r": 0.7644203037138115,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.15668031005731595
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.03486635353679836
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.011003611279487164
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.21897334789252762
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.013048230323420389
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.00335400826910376
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 524.4140625,
+      "actual_supported_seconds": 4.857083333333334,
+      "zero_shift_fingerprint_r": 0.8452579411001612,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.08019646948270191
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.0959631357598206
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.05561698463651585
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.07080508925130334
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.01335051624337004
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.2652266784197777
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 166.259765625,
+      "actual_supported_seconds": 1.58225,
+      "zero_shift_fingerprint_r": 0.2006370332865618,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.31013179402782565
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.1558355581112761
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.19981083482348092
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.0678376158140196
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.05390412835715098
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.14923345542145233
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 938.232421875,
+      "actual_supported_seconds": 1.7641666666666667,
+      "zero_shift_fingerprint_r": 0.8349081580918442,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.006949517172284719
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.49323760293703867
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.3753867494418955
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.03055298606464081
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.039499867428499265
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.17757326324742606
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 702.392578125,
+      "actual_supported_seconds": 0.9483333333333334,
+      "zero_shift_fingerprint_r": 0.04171110774607026,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.04761107503125464
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.030674268794226
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.04834096655965818
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.07971910116922892
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.2135298059207323
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.10866005208637408
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 1661.1328125,
+      "actual_supported_seconds": 1.2241666666666666,
+      "zero_shift_fingerprint_r": 0.9713615345616,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.03911321629287496
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.020811792398208975
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.3502411495672785
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.06797749776320017
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.07886887013727484
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.21822671831713308
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 247.55859375,
+      "actual_supported_seconds": 0.8741666666666666,
+      "zero_shift_fingerprint_r": 0.9988936705967035,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.7465091551693868
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.009101168786409815
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.08209374294721478
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.5778378607540158
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.009667832766248899
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.10305507502018205
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 557.373046875,
+      "actual_supported_seconds": 2.271166666666667,
+      "zero_shift_fingerprint_r": 0.6136415914643247,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.006979726042953029
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.1222061160121578
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.11167447694996208
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.025249574311408986
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.0308992152151855
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.000693587003181638
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 1489.74609375,
+      "actual_supported_seconds": 1.174,
+      "zero_shift_fingerprint_r": 0.850844115009305,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.30534584858804986
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.011243055036438705
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.015816070112285963
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": 0.04836948285092751
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.003689066352488583
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": -0.0028689343887145532
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 220.458984375,
+      "actual_supported_seconds": 8.901833333333334,
+      "zero_shift_fingerprint_r": 0.9146464632793226,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": 0.052611283289835706
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": 0.0920363837199118
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": -0.19879911006770304
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.16412332262982562
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": 0.07905147191003253
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.03783929868832954
+        }
+      ]
+    },
+    {
+      "reference_label": "FL",
+      "processed_label": "channel_0",
+      "frequency_hz": 1326.416015625,
+      "actual_supported_seconds": 2.460916666666667,
+      "zero_shift_fingerprint_r": 0.8800937448070407,
+      "shift_controls": [
+        {
+          "plan_shift_sec": -1.0,
+          "correlation": -0.041364101148088
+        },
+        {
+          "plan_shift_sec": -0.5,
+          "correlation": -0.05566426936257489
+        },
+        {
+          "plan_shift_sec": -0.25,
+          "correlation": 0.15617143658342628
+        },
+        {
+          "plan_shift_sec": 0.25,
+          "correlation": -0.04685136596065045
+        },
+        {
+          "plan_shift_sec": 0.5,
+          "correlation": -0.10260139727524237
+        },
+        {
+          "plan_shift_sec": 1.0,
+          "correlation": 0.026759934812422705
+        }
+      ]
+    }
+  ],
+  "causal_limit": "The exact original input of the archived run is unavailable. Actual residual musical modulation is observed; its temporal pattern matches the saved applied plan. No claim that every discrepancy was created by the last stage from a clean input.",
+  "stereo_harmonic_observations_are_not_all_independent": true,
+  "production_modified_by_actual_audio_analysis": false
+}

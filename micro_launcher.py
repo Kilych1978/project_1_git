@@ -8,7 +8,7 @@ import numpy as np
 from analyzer import prepare_audio_analysis
 from common import Progress, SelectedTracks, build_exact_time_grid
 from pcm_core.config import Settings
-from pcm_refiner import refine_rendered_audio
+from stable_pcm_refiner import refine_stable_audio
 from diagnostics import diagnostic_session
 from scanner import (ask_selection, check_ffprobe, confirm_selected_tracks,
                      create_output_directory, print_pair_summary,
@@ -55,7 +55,7 @@ def main():
                 'copied_without_reencode': True, 'verified_first_channel_pcm': analysis['target_pcm'],
                 'codec_plan': {'source_codec': target.codec_name, 'encoder': 'copy',
                                'pcm_fallback': False, 'container': target.format_name}}
-    final_map, result, report = refine_rendered_audio(
+    final_map, result, report = refine_stable_audio(
         selected, analysis, zero, baseline, output,
         Settings(anchor_step=1., min_improvement=1 / 48000, max_rate_change=.02))
 
@@ -68,6 +68,8 @@ def main():
                 'output_file': report['output_file'], 'retained_file': str(result['output_path']),
                 'output_created': report['output_created'], 'mode': 'micro-only',
                 'pcm_micro_refinement': report,
+                'native_clock_plan': final_map.get('native_clock_plan'),
+                'sampling_policy': 'STABLE_AFFINE_CLOCKS_ONLY',
                 'target_time': final_map['target_time'].tolist(),
                 'reference_time': final_map['reference_time'].tolist(),
                 'offset': final_map['offset'].tolist(),
@@ -77,7 +79,8 @@ def main():
     with (output / 'FINAL_SYNC_MAP.json').open('w', encoding='utf-8') as file:
         json.dump(snapshot, file, ensure_ascii=False, indent=2)
     progress.done(100., 'Результат и отчёты сохранены')
-    rows = [r for r in report['actual_output_windows'] if r['micro_changed'] and r['status'] == 'VERIFIED']
+    rows = ([r for r in report['actual_output_windows'] if r['micro_changed'] and r['status'] == 'VERIFIED']
+            if report.get('actual_output_candidate_accepted') else [])
     print()
     print('=' * 78)
     print('ФИНАЛЬНЫЙ РЕЗУЛЬТАТ')

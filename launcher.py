@@ -29,7 +29,8 @@ from reports import *
 from safety import *
 from render_guard import *
 from micro_refiner import *
-from pcm_refiner import refine_rendered_audio
+from stable_pcm_refiner import refine_stable_audio
+from stable_alignment import prepare_stable_alignment, stable_candidate_map
 from diagnostics import diagnostic_session, register_sync_outcome
 from sync_outcome import assess_sync_outcome, saved_baseline_plan, save_sync_outcome
 from coarse_alignment import run_general_alignment_stage, NoCommonAudio
@@ -140,6 +141,7 @@ def main():
         return
 
     print_initial_alignment_report(alignment, output_dir)
+    stable_proposal = prepare_stable_alignment(analysis, alignment, selected, output_dir, Progress())
 
     # ========================================================
     # ШАГ 4 — BASE MAP
@@ -231,6 +233,7 @@ def main():
     if analysis.get('coarse_evidence') is not None:
         from coarse_clock import map_with_global_clock
         confidence_map = map_with_global_clock(confidence_map, analysis['coarse_evidence'].global_clock)
+    confidence_map = stable_candidate_map(stable_proposal, confidence_map)
 
     comparison = compare_old_new_maps(
         base_map_result["map"],
@@ -288,12 +291,8 @@ def main():
     print("ШАГ 7/12")
     print("-" * 78)
     print()
-    if analysis.get('coarse_evidence') is not None:
-        print("ПРОВЕРКА КРУПНОГО ВЫРАВНИВАНИЯ ПО ОБЩИМ ЗВУКОВЫМ СОБЫТИЯМ")
-        print("Точное PCM-уточнение будет выполнено после применения крупной карты.")
-    else:
-        print("МИКРО-УТОЧНЕНИЕ: локальная проверка формы волны с детализацией 1 мс")
-        print("Сравнение: 5-мс окна с шагом 1 мс вокруг уже найденной карты.")
+    print("ПРОВЕРКА КРУПНОГО ВЫРАВНИВАНИЯ ПО ОБЩИМ ЗВУКОВЫМ СОБЫТИЯМ")
+    print("PCM-уточнение проверит одну постоянную остаточную скорость после крупного выравнивания.")
 
     micro_dense_progress = Progress()
     micro_dense_results = validate_sync_map(
@@ -304,17 +303,8 @@ def main():
         validation_interval_sec=SAFETY_DENSE_VALIDATION_INTERVAL_SEC,
     )
 
-    if analysis.get('coarse_evidence') is not None:
-        from coarse_alignment import defer_pcm_micro_until_render
-        micro_result = defer_pcm_micro_until_render(final_sync_map, output_dir)
-    else:
-        micro_result = refine_sync_map_with_micro_waveform(
-            analysis,
-            final_sync_map,
-            micro_dense_results,
-            output_dir,
-            Progress(),
-        )
+    from coarse_alignment import defer_pcm_micro_until_render
+    micro_result = defer_pcm_micro_until_render(final_sync_map, output_dir)
 
     final_sync_map = micro_result["sync_map"]
 
@@ -402,13 +392,20 @@ def main():
 
     while True:
         safety_progress = Progress()
-        safe_sync_map, guard_report = build_non_regressive_sync_map(
-            final_sync_map,
-            dense_candidate_validation_results,
-            selected.target.duration,
-            safety_progress,
-            quarantine_times=quarantine_times,
-        )
+        if final_sync_map.get('native_clock_plan') is not None:
+            safe_sync_map = final_sync_map
+            guard_report = {'mode': 'STABLE_CLOCK_NO_LOCAL_TAPER',
+                            'stable_clock_policy': True,
+                            'reason': 'Постоянный clock проверяется целиком; локальные изменения скорости запрещены.',
+                            'quarantine_fraction': 0.}
+        else:
+            safe_sync_map, guard_report = build_non_regressive_sync_map(
+                final_sync_map,
+                dense_candidate_validation_results,
+                selected.target.duration,
+                safety_progress,
+                quarantine_times=quarantine_times,
+            )
 
         dense_safe_progress = Progress()
         dense_safe_validation_results = validate_sync_map(
@@ -444,6 +441,10 @@ def main():
             )
 
         if dense_safe_assessment["passed"]:
+            break
+        if final_sync_map.get('native_clock_plan') is not None:
+            # Never turn one failed clock into alternating corrected and
+            # zero-offset islands. The source stays available unchanged.
             break
 
         bad_times = [
@@ -775,7 +776,7 @@ def main():
     from coarse_micro_gate import maybe_refine_rendered_audio
     final_sync_map, render_result, pcm_report = maybe_refine_rendered_audio(
         selected, analysis, coarse_sync_map, render_result, output_dir,
-        refine_rendered_audio,
+        refine_stable_audio,
     )
     codec_plan = render_result['codec_plan']
 
@@ -1002,8 +1003,11 @@ def main():
         "reference_duration": float(selected.reference.duration),
         "target_duration": float(selected.target.duration),
         "output_duration": float(rendered_info.duration),
-        "reference_time_definition": ('Nominal clock; exact PCM sampling plan: pcm_micro_refinement.fine_map'
-            if pcm_report.get('nominal_map_has_pcm_layers') else 'REFERENCE = TARGET + OFFSET'),
+        "reference_time_definition": ('Exact source sampling clock: native_clock_plan.mapping'
+            if final_sync_map.get('native_clock_plan') else 'REFERENCE = TARGET + OFFSET'),
+        "native_clock_plan": final_sync_map.get('native_clock_plan'),
+        "sampling_policy": "STABLE_AFFINE_CLOCKS_ONLY",
+        "stable_clock_proposal_status": stable_proposal.get('status'),
         "target_time": [float(x) for x in final_sync_map["target_time"]],
         "offset": [float(x) for x in final_sync_map["offset"]],
         "reference_time": [float(x) for x in final_sync_map["reference_time"]],
@@ -1050,7 +1054,7 @@ def main():
         "result_status": pcm_report['status'] if pcm_report['status']=='PCM_REFINED' else (
             'BASELINE_KEPT' if render_result.get('copied_without_reencode') else 'COARSE_REFINED'),
         "generated_by": Path(sys.argv[0]).name,
-        "algorithm": "confidence-aware nonlinear waveform map + dense safety + render-aware non-regression",
+        "algorithm": "source-only stable clocks + PCM residual affine + actual-output non-regression",
         "coarse_evidence_kind": analysis.get('coarse_evidence_kind', 'first_channel_envelope'),
     }
 

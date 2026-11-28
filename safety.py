@@ -860,6 +860,18 @@ def save_non_regression_report(
 ):
     path = output_dir / NON_REGRESSION_REPORT
 
+    if guard_report.get('stable_clock_policy'):
+        # The affine route has no local accepted runs or tapered gate. Do not
+        # invent those legacy statistics merely to satisfy the old text schema.
+        payload = {'guard': guard_report, 'candidate_validation': candidate_metrics,
+                   'retained_map_validation': safe_metrics, 'assessment': safe_assessment}
+        text = ('ПРОВЕРКА УСТОЙЧИВОЙ ВРЕМЕННОЙ ШКАЛЫ\n' + '=' * 78 + '\n\n'
+                'Одна постоянная скорость проверяется целиком на независимой сетке.\n'
+                'При отказе сохраняется исходник. Локальные нулевые маски и темповые рампы не применяются.\n'
+                'Это проверка карты; готовый файл отдельно проверяется после записи.\n\n')
+        path.write_text(text + json.dumps(payload, ensure_ascii=False, indent=2, default=float) + '\n', encoding='utf-8')
+        return path
+
     with path.open("w", encoding="utf-8") as file:
         file.write("NON-REGRESSION GUARD REPORT\n")
         file.write("=" * 78 + "\n\n")

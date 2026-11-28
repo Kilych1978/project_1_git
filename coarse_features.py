@@ -80,6 +80,46 @@ class FeatureBank:
     def frame_times(self):
         return self.origin_sec + np.arange(len(self.values), dtype=np.float64) * self.hop_sec
 
+    def open_pcm(self):
+        """Open retained 12 kHz physical PCM as a caller-owned readonly mmap.
+
+        Retention is opt-in when building the bank. No derived M/S or energy
+        views occur in this file. The caller must close ``pcm._mmap`` after use;
+        closing the FeatureBank does not invalidate an independently opened PCM
+        mapping. Empty PCM cannot be memory-mapped and is rejected explicitly.
+        """
+        raw = self.parameters.get('raw_pcm') if isinstance(self.parameters, dict) else None
+        if not isinstance(raw, dict):
+            raise ValueError('This feature bank has no retained physical PCM.')
+        name = raw.get('path')
+        if (not isinstance(name, str) or not name or name in ('.', '..')
+                or '/' in name or '\\' in name or Path(name).is_absolute()):
+            raise ValueError('Retained PCM path must be a basename within the feature bank.')
+        rate, channels, frames = (raw.get(key) for key in ('rate', 'channels', 'frames'))
+        if (raw.get('dtype') != '<f4' or type(rate) is not int or rate != SAMPLE_RATE
+                or type(channels) is not int or channels < 1
+                or type(frames) is not int or frames < 0):
+            raise ValueError('Invalid retained PCM format or dimensions.')
+        physical = self.parameters.get('physical_channels')
+        if not isinstance(physical, list) or len(physical) != channels:
+            raise ValueError('Retained PCM channels do not match the physical channels.')
+        if (self.parameters.get('decoded_samples') != frames
+                or not math.isclose(self.duration, frames / rate, rel_tol=0.0, abs_tol=1e-9)):
+            raise ValueError('Retained PCM sample count does not match the feature bank.')
+        bank_path = self.metadata_path or self.storage_path
+        if bank_path is None:
+            raise ValueError('Retained PCM requires a disk-backed feature bank.')
+        directory = Path(bank_path).parent.resolve()
+        path = directory / name
+        try:
+            if path.resolve().parent != directory or path.stat().st_size != frames * channels * 4:
+                raise ValueError('Truncated or inconsistent retained PCM file.')
+        except OSError as error:
+            raise ValueError('Retained PCM file is unavailable.') from error
+        if frames == 0:
+            raise ValueError('Retained PCM is empty and cannot be memory-mapped.')
+        return np.memmap(path, mode='r', dtype='<f4', shape=(frames, channels))
+
     def close(self):
         """Release file handles, including on Windows; closing twice is safe."""
         shape = self.values.shape
@@ -146,18 +186,35 @@ def _view_definitions(channels, channel_layout):
 
 
 class _Writer:
-    def __init__(self, directory):
+    def __init__(self, directory, retain_pcm=False):
         self.directory = directory
         self.count = 0
         self.chunks = []
         self.files = []
+        self.raw_file = None
+        self.raw_count = 0
+        self.raw_channels = None
+        if retain_pcm and directory is None:
+            raise ValueError('Retaining physical PCM requires a destination directory.')
         if directory is not None:
             try:
                 for name in ('band_rms.f32', 'energy.f32'):
                     self.files.append((directory / name).open('wb'))
+                if retain_pcm:
+                    self.raw_file = (directory / 'raw_channels.f32').open('wb')
             except BaseException:
                 self.close()
                 raise
+
+    def append_pcm(self, samples):
+        if self.raw_file is None:
+            return
+        if self.raw_channels is None:
+            self.raw_channels = samples.shape[1]
+        elif self.raw_channels != samples.shape[1]:
+            raise ValueError('Retained PCM channel count changed during analysis.')
+        self.raw_file.write(np.asarray(samples, dtype='<f4').tobytes(order='C'))
+        self.raw_count += len(samples)
 
     def append(self, values, energy):
         values = np.asarray(values, dtype=np.float32)
@@ -174,9 +231,17 @@ class _Writer:
     def close(self):
         for handle in self.files:
             handle.close()
+        if self.raw_file is not None:
+            self.raw_file.close()
 
     def finish(self, views, parameters, samples):
         self.close()
+        if self.raw_file is not None:
+            channels = len(parameters['physical_channels'])
+            if self.raw_count != samples or self.raw_channels not in (None, channels):
+                raise ValueError('Retained PCM is inconsistent with the decoded audio.')
+            parameters['raw_pcm'] = {'path': 'raw_channels.f32', 'rate': SAMPLE_RATE,
+                                     'channels': channels, 'frames': samples, 'dtype': '<f4'}
         shape = (self.count, len(views), len(_BAND_BINS))
         duration = samples / SAMPLE_RATE
         if self.directory is None:
@@ -223,6 +288,7 @@ class _Accumulator:
             block = np.asarray(samples[start:start + _PCM_CHUNK_SAMPLES], dtype=np.float32)
             if block.ndim != 2 or block.shape[1] != self.channels or not np.all(np.isfinite(block)):
                 raise ValueError('Invalid interleaved PCM block.')
+            self.writer.append_pcm(block)
             self.samples += len(block)
             buffer = np.concatenate([self.pending, block])
             self.peak_buffer = max(self.peak_buffer, len(buffer))
@@ -287,12 +353,15 @@ def _normalized_samples(samples):
     return np.asarray(source, dtype=np.float32)
 
 
-def build_features_array(samples, sample_rate, channel_layout=None, directory=None):
+def build_features_array(samples, sample_rate, channel_layout=None, directory=None, retain_pcm=False):
     """Build a bank from normalized float PCM or integer PCM without mutating it.
 
     Supplying ``directory`` writes a disk-backed bank in a unique child folder.
     Arrays use scipy's rational resampling; file input streams through FFmpeg.
+    ``retain_pcm=True`` requires a directory and retains resampled physical PCM.
     """
+    if retain_pcm and directory is None:
+        raise ValueError('Retaining physical PCM requires a destination directory.')
     if not math.isfinite(float(sample_rate)) or int(sample_rate) != sample_rate or sample_rate <= 0:
         raise ValueError('PCM sample rate must be a positive integer.')
     sample_rate = int(sample_rate)
@@ -305,7 +374,7 @@ def build_features_array(samples, sample_rate, channel_layout=None, directory=No
     folder = _new_directory(directory)
     writer = None
     try:
-        writer = _Writer(folder)
+        writer = _Writer(folder, retain_pcm=retain_pcm)
         accumulator = _Accumulator(pcm.shape[1], channel_layout, writer)
         accumulator.feed(pcm)
         return accumulator.finish({'source_sample_rate': sample_rate, 'source_samples': original_count})
@@ -328,13 +397,14 @@ def _notify(progress, done_seconds, total_seconds, complete=False, message='Мн
                         total_seconds if total_seconds > 0 else None)
 
 
-def build_features_file(info: 'AudioInfo', directory, progress=None, *, role='Аудиодорожка'):
+def build_features_file(info: 'AudioInfo', directory, progress=None, *, role='Аудиодорожка', retain_pcm=False):
     """Decode the selected stream once to 12kHz f32 PCM with bounded memory.
 
     ``progress`` is either callback(done_seconds, total_seconds), with total=0
     if unavailable, or the project's Progress object. Duration is always the
     actual decoded sample count, never a DTS container duration estimate.
     ``role`` labels terminal progress only; all channels are processed together.
+    ``retain_pcm=True`` also stores physical decoded channels in the bank folder.
     """
     channels = int(info.channels)
     if channels < 1:
@@ -390,7 +460,7 @@ def build_features_file(info: 'AudioInfo', directory, progress=None, *, role='А
             put(None)
 
     try:
-        writer = _Writer(folder)
+        writer = _Writer(folder, retain_pcm=retain_pcm)
         accumulator = _Accumulator(channels, info.channel_layout, writer)
         log = (folder / 'decode.log').open('wb')
         _notify(progress, 0.0, total, message=progress_label)

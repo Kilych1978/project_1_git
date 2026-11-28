@@ -5,6 +5,7 @@ import numpy as np
 from .audio import check_disk, decode
 from .blend import sample_map
 from .wav import output_codec, finalize_wave
+from .levels import validate_pcm_block
 
 
 def render(info, mapping, reference_duration, directory, settings, log=print, progress=None, decode_progress=None):
@@ -38,6 +39,7 @@ def render(info, mapping, reference_duration, directory, settings, log=print, pr
                     end = min(frames, begin + 16384)
                     ref_times = np.arange(begin, end, dtype=np.float64) / sr
                     values = sample_map(source,mapping,ref_times,sr,settings.sinc_radius)
+                    validate_pcm_block(values, codec, start_frame=begin)
                     process.stdin.write(values.astype("<f4", copy=False).tobytes())
                     now = time.monotonic()
                     if begin == 0 or now - last_log >= 5 or end == frames:

@@ -22,6 +22,7 @@ import numpy as np
 from pcm_core.audio import AudioInfo as CoreAudioInfo, check_disk
 from pcm_core.config import Settings
 from pcm_core.model import Piece, TimeMap
+from pcm_core.levels import validate_pcm_block
 from pcm_core.render import render
 from pcm_core.wav import finalize_wave
 
@@ -49,6 +50,14 @@ def _codec_plan(info, requested):
 
 
 def _mapping(sync_map, settings):
+    from musical_integrity import audit_sampling_plan
+    if 'native_clock_plan' in sync_map:
+        from clock_plan import time_map_from_clock_plan
+        mapping = time_map_from_clock_plan(sync_map['native_clock_plan'])
+        integrity = audit_sampling_plan(mapping)
+        if not integrity['passed']:
+            raise ValueError('План не сохраняет устойчивую временную шкалу: ' + integrity['reason'])
+        return mapping
     target = np.asarray(sync_map['target_time'], dtype=np.float64)
     reference = np.asarray(sync_map['reference_time'], dtype=np.float64)
     mapping = TimeMap([Piece(target, reference)])
@@ -58,6 +67,9 @@ def _mapping(sync_map, settings):
         if offsets.shape != target.shape or not np.isfinite(offsets).all() or not np.allclose(
                 reference - target, offsets, atol=1e-8, rtol=0.):
             raise ValueError('Карта содержит несовместимые reference_time и offset.')
+    integrity = audit_sampling_plan(mapping)
+    if not integrity['passed']:
+        raise ValueError('План не сохраняет устойчивую временную шкалу: ' + integrity['reason'])
     return mapping
 
 
@@ -148,6 +160,7 @@ def _render_f64(info, mapping, duration, directory, settings, encoder, progress,
                     positions, rate = mapping.inverse_with_rate(times)
                     cutoff = np.minimum(1., 1. / np.maximum(np.nan_to_num(rate, nan=1.), 1.))
                     values = _sample_f64(source, positions * info.sample_rate, settings.sinc_radius, cutoff)
+                    validate_pcm_block(values, encoder, start_frame=begin)
                     process.stdin.write(values.astype('<f8', copy=False).tobytes())
                     if progress is not None:
                         progress(end / info.sample_rate, frames / info.sample_rate)
@@ -182,6 +195,11 @@ def render_native_coarse(selected, sync_map, output_dir, progress, codec_plan=No
     target = selected.target
     if target.sample_rate <= 0 or target.channels <= 0 or not math.isfinite(float(target.duration)) or target.duration <= 0:
         raise ValueError('Некорректные параметры исходного аудио.')
+    exact_plan = sync_map.get('native_clock_plan')
+    if exact_plan is not None and (
+            abs(float(exact_plan['source_duration_sec'])-float(target.duration)) > .001
+            or abs(float(exact_plan['reference_duration_sec'])-reference_duration) > .001):
+        raise ValueError('План времени относится к другой длительности дорожек.')
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / (Path(target.path).stem + '_SYNCED.wav')
@@ -235,11 +253,11 @@ def render_native_coarse(selected, sync_map, output_dir, progress, codec_plan=No
             candidate.unlink(missing_ok=True)
         raise
     elapsed = time.monotonic() - started
-    pieces = mapping.pieces[0]
-    segments = [dict(target_start=float(a), target_end=float(b), reference_start=float(c),
+    segments = [dict(piece_index=piece_index, target_start=float(a), target_end=float(b), reference_start=float(c),
                      reference_end=float(d), duration=float(b-a), reference_duration=float(d-c),
                      tempo=float((b-a)/(d-c)), mapping_error=0.)
-                for a, b, c, d in zip(pieces.target[:-1], pieces.target[1:], pieces.reference[:-1], pieces.reference[1:])]
+                for piece_index, piece in enumerate(mapping.pieces)
+                for a, b, c, d in zip(piece.target[:-1], piece.target[1:], piece.reference[:-1], piece.reference[1:])]
     report_path = output_dir / 'NATIVE_COARSE_RENDER_REPORT.json'
     report_path.write_text(json.dumps({
         'renderer': 'continuous_native_sampling', 'source': str(target.path), 'output': str(output_path),
@@ -248,6 +266,7 @@ def render_native_coarse(selected, sync_map, output_dir, progress, codec_plan=No
         'sampling_precision': 'float64' if encoder in {'pcm_s32le', 'pcm_f64le'} else 'float32',
         'render_seconds': elapsed, 'codec_plan': plan, 'map': mapping.to_dict(),
         'source_unchanged': True, 'scratch_directory': str(work),
+        'native_clock_plan': exact_plan,
     }, ensure_ascii=False, indent=2), encoding='utf-8')
     if progress is not None:
         progress.done(100., 'Непрерывный PCM-рендер завершён')

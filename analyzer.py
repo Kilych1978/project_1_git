@@ -233,21 +233,31 @@ def decode_first_channel_stream(
     stdout_queue = queue.Queue(maxsize=8)
     stderr_tail = []
     stderr_lock = threading.Lock()
+    readers_stopped = threading.Event()
     stdout_done = False
     bytes_per_sample = 2
     block_bytes = PCM_BLOCK_SAMPLES * bytes_per_sample
 
     process = None
 
+    def enqueue_stdout(raw):
+        # A consumer error must not strand the reader on a full queue.
+        while not readers_stopped.is_set():
+            try:
+                stdout_queue.put(raw, timeout=0.1)
+                return
+            except queue.Full:
+                pass
+
     def read_stdout():
         try:
-            while True:
+            while not readers_stopped.is_set():
                 raw = process.stdout.read(block_bytes)
                 if not raw:
                     break
-                stdout_queue.put(raw)
+                enqueue_stdout(raw)
         finally:
-            stdout_queue.put(None)
+            enqueue_stdout(None)
 
     def drain_stderr():
         try:
@@ -287,12 +297,11 @@ def decode_first_channel_stream(
         name="ffmpeg-stderr-reader",
         daemon=True,
     )
-    stdout_thread.start()
-    stderr_thread.start()
-
     total_samples = 0
 
     try:
+        stdout_thread.start()
+        stderr_thread.start()
         with output_pcm.open("wb") as pcm_file:
             while not stdout_done:
                 try:
@@ -374,26 +383,21 @@ def decode_first_channel_stream(
                     )
                 last_progress_time = now
 
-    except KeyboardInterrupt:
+        return_code = process.wait()
+    finally:
+        readers_stopped.set()
         try:
-            process.kill()
-        except Exception:
-            pass
-        try:
+            if process.poll() is None:
+                process.kill()
             process.wait(timeout=2)
         except Exception:
             pass
-        raise
-
-    return_code = process.wait()
-    try:
-        stdout_thread.join(timeout=2)
-    except Exception:
-        pass
-    try:
-        stderr_thread.join(timeout=2)
-    except Exception:
-        pass
+        for reader in (stdout_thread, stderr_thread):
+            if reader.ident is not None:
+                reader.join(timeout=2)
+        for pipe in (process.stdout, process.stderr):
+            if pipe is not None:
+                pipe.close()
 
     if return_code != 0:
         with stderr_lock:

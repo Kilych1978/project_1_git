@@ -79,6 +79,21 @@ def assess_sync_outcome(verification, pcm_report=None, *, output_created=False,
 
     pcm_rows = pcm_report.get('actual_output_windows', [])
     pcm_source = 'actual_output_windows'
+    if pcm_report.get('actual_output_candidate_accepted') is False:
+        # Rejected candidates retain their diagnostics, including successful
+        # windows. They are not measurements of the file we actually kept.
+        pcm_rows = []
+        pcm_source = 'retained_baseline_measurements'
+        for measurement in pcm_report.get('measurements', []):
+            residual = _number(measurement.get('correction_sec'))
+            known = measurement.get('status') == 'MEASURED' and residual is not None
+            pcm_rows.append({
+                'status': 'VERIFIED' if known else 'UNVERIFIABLE',
+                'score': measurement.get('score') if known else None,
+                'reference_time': measurement.get('reference_event_time', measurement.get('target_time')),
+                'target_time': measurement.get('target_time'),
+                'residual_sec': residual if known else None, 'micro_changed': False,
+            })
     if not pcm_rows and _identity_plan(baseline_plan):
         pcm_rows = baseline_plan.get('native_preview_windows', [])
         pcm_source = 'identity_baseline_preview'

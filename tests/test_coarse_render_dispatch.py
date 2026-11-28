@@ -80,12 +80,12 @@ class CoarseRenderDispatchTests(unittest.TestCase):
             self.assertEqual(comparison['improvement_count'], 1)
             self.assertTrue(rendered['output_path'].is_file())
 
-    def test_nonzero_legacy_map_keeps_existing_renderer_and_output_verification(self):
+    def test_nonzero_legacy_affine_map_uses_native_and_output_verification(self):
         with tempfile.TemporaryDirectory() as temp:
             (_, rendered, report, _), native, legacy, apply, _, verify, paths = self.run_guard(Path(temp), feature=False)
-            native.assert_not_called()
-            legacy.assert_called_once()
-            apply.assert_called_once()
+            native.assert_called_once()
+            legacy.assert_not_called()
+            apply.assert_not_called()
             verify.assert_called_once()
             self.assertEqual(verify.call_args.args[2], paths[0])
             self.assertTrue(report['passed'])

@@ -20,7 +20,9 @@ def main():
     directory.mkdir(parents=True, exist_ok=False)
     duration = 240.
     delay_sec = float(sys.argv[2]) if len(sys.argv) > 2 else .006
-    reference = soundtrack(duration, 583)
+    # This is a synchronization check on valid PCM with interpolation
+    # headroom. Separate tests deliberately exercise overload rejection.
+    reference = soundtrack(duration, 583) * .2
     n = round(delay_sec * SR)
     target = np.r_[np.zeros(n), reference[:-n]]
     rp, tp = directory / '01_reference.dts', directory / '02_target.wav'
@@ -34,7 +36,7 @@ def main():
     if encoded.returncode:
         raise RuntimeError(encoded.stderr.decode())
     del multichannel
-    target_channels = np.stack([target, target * .5, soundtrack(duration, 901),
+    target_channels = np.stack([target, target * .5, soundtrack(duration, 901) * .2,
                                target * .1, target * .7, target * .4], axis=1)
     write_audio(tp, target_channels, layout='5.1', codec='pcm_s16le')
     del target_channels
@@ -54,7 +56,9 @@ def main():
     assert len(outputs) == 1, 'All 12 stages must complete and save the final report'
     report = json.loads(outputs[0].read_text())
     fine = report['pcm_micro_refinement']
-    assert fine['status'] == 'PCM_REFINED', fine.get('reason')
+    assert fine['status'] in {'PCM_REFINED', 'BASELINE_KEPT'}, fine.get('reason')
+    assert report['synchronization_status'] == 'SYNCHRONIZED'
+    assert report['output_created'], 'The confirmed source shift must be corrected'
     assert report['output_duration'] > 239.9
     assert report['final_render_duration_check']
     from scanner import probe_audio_file
@@ -63,14 +67,21 @@ def main():
     with output.open('rb') as file:
         assert file.read(4) == b'RIFF', 'This S16 file fits the ordinary WAV container'
     assert output.stat().st_size <= tp.stat().st_size+2048, 'PCM output must not double its size'
-    verified = [r for r in fine['actual_output_windows'] if r['micro_changed'] and r['status'] == 'VERIFIED']
+    if fine['status'] == 'PCM_REFINED':
+        verified = [r for r in fine['actual_output_windows'] if r['micro_changed'] and r['status'] == 'VERIFIED']
+        residual = np.median([abs(r['residual_sec']) for r in verified])
+    else:
+        # A correct coarse clock needs no second correction. These are
+        # measurements of its decoded WAV, never a rejected candidate.
+        assert report['result_status'] == 'COARSE_REFINED'
+        verified = [r for r in fine['measurements'] if r['status'] == 'MEASURED']
+        residual = np.median([abs(r['correction_sec']) for r in verified])
     assert len(verified) > 20
-    residual = np.median([abs(r['residual_sec']) for r in verified])
     assert residual < 1 / SR, residual
     assert hashes == [hashlib.sha256(p.read_bytes()).hexdigest() for p in (rp, tp)]
     assert len(list(outputs[0].parent.glob('*.jpg'))) >= 13
     print('FULL MODULAR SMOKE PASSED: 12 stages; DTS + 6-channel WAV; source hashes unchanged;',
-          len(verified), 'verified fine windows; median residual', residual, 'seconds')
+          len(verified), 'verified PCM windows; median residual', residual, 'seconds')
 
 
 if __name__ == '__main__':

@@ -108,6 +108,45 @@ class SynchronizationOutcomeTests(unittest.TestCase):
         self.assertEqual(result['status'], 'UNVERIFIED')
         self.assertFalse(result['alignment_confirmed'])
 
+    def test_rejected_candidate_windows_do_not_describe_retained_source(self):
+        positions = (10., 30., 50., 70., 90., 110.)
+        candidate = [pcm_window(t) for t in positions]
+        source = [{'status': 'MEASURED', 'target_time': t,
+                   'reference_event_time': t + .021, 'correction_sec': .021,
+                   'score': .95} for t in positions]
+        result = assess_sync_outcome({}, {
+            'status': 'BASELINE_KEPT', 'actual_output_candidate_accepted': False,
+            'actual_output_windows': candidate, 'measurements': source,
+        }, output_created=False, duration=120.)
+        self.assertEqual(result['status'], 'NOT_SYNCHRONIZED')
+        self.assertEqual(result['confirmed_mismatch_count'], len(source))
+        self.assertEqual(result['pcm_evidence_source'], 'retained_baseline_measurements')
+        self.assertFalse(result['improvement_verified'])
+
+    def test_rejected_trial_without_baseline_evidence_cannot_prove_alignment(self):
+        result = assess_sync_outcome({}, {
+            'status': 'BASELINE_KEPT', 'actual_output_candidate_accepted': False,
+            'actual_output_windows': [pcm_window(t) for t in (10., 30., 50., 70., 90., 110.)],
+        }, output_created=False, duration=120.)
+        self.assertEqual(result['status'], 'UNVERIFIED')
+        self.assertEqual(result['pcm_evidence']['trusted_windows'], 0)
+
+    def test_unknown_retained_windows_still_count_against_scheduled_coverage(self):
+        measured = [{'status': 'MEASURED', 'target_time': t,
+                     'reference_event_time': t, 'correction_sec': 0., 'score': .99}
+                    for t in (10., 30., 50., 70., 90., 110.)]
+        unknown = [{'status': 'UNVERIFIABLE', 'target_time': 60.,
+                    'correction_sec': None, 'score': None} for _ in range(394)]
+        result = assess_sync_outcome({}, {
+            'status': 'BASELINE_KEPT', 'actual_output_candidate_accepted': False,
+            'measurements': measured + unknown, 'actual_output_windows': [],
+        }, output_created=False, duration=120.)
+        self.assertEqual(result['status'], 'UNVERIFIED')
+        self.assertFalse(result['alignment_confirmed'])
+        self.assertEqual(result['pcm_evidence']['scheduled_windows'], 400)
+        self.assertEqual(result['pcm_evidence']['trusted_windows'], 6)
+        self.assertAlmostEqual(result['pcm_evidence']['common_fraction'], .015)
+
     def test_local_improvement_does_not_hide_another_confirmed_large_residual(self):
         windows = [pcm_window(t) for t in (10., 30., 50., 70., 90., 110.)]
         verification = {'validation_points': [{'target_time': 100.,

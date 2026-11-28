@@ -91,9 +91,9 @@ def _anchors(observations):
 def defer_pcm_micro_until_render(mapping, directory):
     """A coarse spectral estimate is refined on the ACTUAL rendered PCM later."""
     import matplotlib.pyplot as plt
-    message = ('Для спектральной крупной карты точное PCM-уточнение выполняется '
-               'после записи и проверки базовой дорожки на шаге 11. '
-               'Проверенный PCM-алгоритм и его пороги сохранены.')
+    message = ('Точное PCM-уточнение крупной карты выполняется '
+               'после проверки базовой дорожки на шаге 11. '
+               'Проверяются одни общие устойчивые часы; локальные темповые кривые не применяются.')
     print(message, flush=True)
     directory=Path(directory)
     (directory/'MICRO_WAVEFORM_REFINEMENT_REPORT.txt').write_text(message+'\n',encoding='utf-8')
@@ -160,8 +160,8 @@ def run_general_alignment_stage(selected, directory, analysis, progress):
         from coarse_features import build_features_file
         from coarse_evidence import CoarseEvidence
         from coarse_pcm_guard import PCMProtectedEvidence
-        reference = build_features_file(selected.reference, directory/'_coarse_features'/'reference', progress, role='Эталон')
-        target = build_features_file(selected.target, directory/'_coarse_features'/'target', progress, role='Исправляемая дорожка')
+        reference = build_features_file(selected.reference, directory/'_coarse_features'/'reference', progress, role='Эталон', retain_pcm=True)
+        target = build_features_file(selected.target, directory/'_coarse_features'/'target', progress, role='Исправляемая дорожка', retain_pcm=True)
         radius = min(300., max(15., abs(reference.duration-target.duration)+15.))
         evidence = PCMProtectedEvidence(CoarseEvidence(reference, target, search_radius=radius),
                                         analysis['reference_pcm'], analysis['target_pcm'])
@@ -194,6 +194,7 @@ def run_general_alignment_stage(selected, directory, analysis, progress):
         result = _persist_alignment(selected, directory, analysis, rows, progress)
         analysis['coarse_evidence'] = evidence
         analysis['coarse_evidence_kind'] = 'spectral_common_audio'
+        analysis['coarse_source_observations'] = observations
         from diagnostics import register_analysis_resource
         register_analysis_resource(evidence)
         return result

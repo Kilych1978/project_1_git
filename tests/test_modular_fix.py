@@ -174,7 +174,12 @@ class ModularFixTests(unittest.TestCase):
             report_path = next(directory.glob('*_WAVEFORM_SYNC/FINAL_SYNC_MAP.json'))
             report = json.loads(report_path.read_text())
             self.assertEqual(report['pcm_micro_refinement']['status'], 'PCM_REFINED')
-            self.assertTrue(report['pcm_micro_refinement']['analysis_steps_sec'])
+            fine = report['pcm_micro_refinement']
+            self.assertGreaterEqual(fine['schedule']['train_count'], 3)
+            self.assertGreaterEqual(fine['schedule']['hold_count'], 3)
+            self.assertFalse(fine['local_curves_generated'])
+            self.assertFalse(fine['overlap_add_used'])
+            self.assertTrue(fine['single_pass_from_original'])
             self.assertEqual(Path(report['output_file']).parent, report_path.parent)
             for role in ('reference', 'target'):
                 self.assertTrue((report_path.parent / f'{role}_first_channel_s16le.pcm').is_file())

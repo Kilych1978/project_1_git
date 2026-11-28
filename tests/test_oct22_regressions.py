@@ -118,7 +118,7 @@ class Oct22RegressionTests(unittest.TestCase):
                             'rendered_first_channel_pcm':pcm}
                 with patch('render_guard.build_non_regressive_sync_map',return_value=(mapping,{})), \
                      patch('render_guard.build_apply_map',return_value=mapping), \
-                     patch('render_guard.render_target_with_sync_map',side_effect=render), \
+                     patch('coarse_native_render.render_native_coarse',side_effect=render), \
                      patch('render_guard.verify_rendered_sync',side_effect=verify), \
                      patch('render_guard.compare_micro_rendered_against_original',return_value={}), \
                      contextlib.redirect_stdout(io.StringIO()):
@@ -127,7 +127,7 @@ class Oct22RegressionTests(unittest.TestCase):
                 self.assertTrue(report['fallback_to_baseline'])
                 self.assertEqual(result['output_path'],source)
                 self.assertFalse(report['output_created'])
-                self.assertEqual(report['passes'],4 if failing else 2)
+                self.assertEqual(report['passes'],2)
                 self.assertFalse(list(output.rglob('*.wav')))
                 self.assertEqual(source.read_bytes(),before)
                 self.assertTrue((output/'RENDER_AWARE_NON_REGRESSION.json').exists())

@@ -9,10 +9,10 @@
 # trimmed, and concatenated. Therefore v6.8 validates the ACTUAL RENDERED
 # waveform against the ORIGINAL TARGET on the SAME independent dense grid.
 #
-# If a rendered point is materially worse than the original TARGET, that local
-# region is added to the quarantine and the map is rendered again. Unrelated
-# improvements remain eligible. If the problem cannot be isolated after the
-# configured number of passes, the original TARGET is preserved.
+# Before rendering, every sampling plan must have stable affine Piece clocks.
+# If a rendered point is materially worse than the original TARGET, the whole
+# proposed clock is cancelled. The original TARGET is retained directly;
+# local zero-offset masks and variable-clock retries are not audio fallbacks.
 # ============================================================
 
 from __future__ import annotations
@@ -492,6 +492,55 @@ def _publish_guard_output(result,output_dir,source):
     result['output_path']=destination
 
 
+def _audit_pre_render_plan(sync_map, selected):
+    """Compile the actual sampling plan before creating any render directory.
+
+    A structural PASS describes clocks and source positions only. It never
+    substitutes for the independent verification of the written waveform.
+    """
+    from musical_integrity import audit_sampling_plan
+    from pcm_core.model import Piece, TimeMap
+
+    mapping = None
+    representation = 'native_clock_plan' if 'native_clock_plan' in sync_map else 'legacy_arrays'
+    try:
+        if representation == 'native_clock_plan':
+            from clock_plan import time_map_from_clock_plan
+            plan = sync_map['native_clock_plan']
+            if not isinstance(plan, dict) or plan.get('unresolved_boundaries'):
+                raise ValueError('Неопределённые границы clock-плана нельзя рендерить.')
+            # Audit the serialized representation as well: compilation must
+            # not erase an unknown wrapper and accidentally certify its base.
+            serialized = audit_sampling_plan(plan.get('mapping'))
+            if not serialized['passed']:
+                serialized['input_representation'] = representation
+                return None, serialized
+            mapping = time_map_from_clock_plan(plan)
+            for key, actual in (('source_duration_sec', selected.target.duration),
+                                ('reference_duration_sec', selected.reference.duration)):
+                declared, actual = float(plan[key]), float(actual)
+                if (not np.isfinite(declared) or not np.isfinite(actual)
+                        or declared <= 0 or actual <= 0 or abs(declared - actual) > .001):
+                    raise ValueError('План времени относится к другой длительности дорожек.')
+        else:
+            target = np.asarray(sync_map['target_time'], dtype=np.float64)
+            reference = np.asarray(sync_map['reference_time'], dtype=np.float64)
+            mapping = TimeMap([Piece(target, reference)])
+            if 'offset' in sync_map:
+                offsets = np.asarray(sync_map['offset'], dtype=np.float64)
+                if (offsets.shape != target.shape or not np.isfinite(offsets).all()
+                        or not np.allclose(reference - target, offsets, atol=1e-8, rtol=0.)):
+                    raise ValueError('Карта содержит несовместимые reference_time и offset.')
+            mapping.validate(.25)
+        integrity = audit_sampling_plan(mapping)
+    except (ValueError, TypeError, KeyError, IndexError, OverflowError) as error:
+        integrity = audit_sampling_plan(None)
+        integrity.update(status='UNVERIFIED_INVALID_PLAN', reason='Некорректный план: ' + str(error))
+        mapping = None
+    integrity['input_representation'] = representation
+    return mapping, integrity
+
+
 def run_render_aware_safety_loop(
     selected,
     analysis,
@@ -505,10 +554,10 @@ def run_render_aware_safety_loop(
     micro_records: list[dict] | None = None,
 ):
     """
-    Итеративно рендерит и проверяет реальный сигнал.
+    Рендерит только устойчивые часы и проверяет реальный сигнал.
 
-    При каждом обнаруженном ухудшении строится новая карта с локальным
-    карантином и выполняется новый полный рендер исходного TARGET.
+    Отказ структуры или фактического аудио отменяет весь clock. Старые
+    локальные маски и темповые рампы не становятся запасным планом рендера.
     """
     quarantine_times = _merge_centers(
         list(initial_quarantine_times or []),
@@ -520,32 +569,40 @@ def run_render_aware_safety_loop(
     final_comparison = None
     final_safe_map = current_safe_map
     selected_safe_result = False
+    structural_report = None
+    structural_rejected = False
+    audio_render_attempts = 0
     # The preceding dense guard may already have rejected the coarse plan.
     # Rebuilding candidate_map here would silently undo that decision.
     preserve_initial_baseline = bool(
-        len(np.asarray(initial_safe_map['offset']))
+        'native_clock_plan' not in initial_safe_map
+        and len(np.asarray(initial_safe_map.get('offset', [])))
         and np.count_nonzero(np.asarray(initial_safe_map['offset'])) == 0
     )
 
     guard_root = output_dir / "_render_guard"
-    guard_root.mkdir(parents=True, exist_ok=True)
 
     for pass_index in range(1, RENDER_GUARD_MAX_PASSES + 1):
         context = f"РЕНДЕР: ПРОХОД {pass_index}/{RENDER_GUARD_MAX_PASSES}"
         print()
         print("=" * 78)
         print(context)
-        print("Проверяется вся дорожка; после отказов отменяются локальные поправки.")
+        print("Проверяется вся дорожка; отказ отменяет весь устойчивый clock.")
         print(f"Участков карантина перед проходом: {len(quarantine_times)}")
         print("=" * 78)
         pass_dir = guard_root / f"pass_{pass_index}"
-        pass_dir.mkdir(parents=True, exist_ok=True)
 
         # Never modify the source TARGET; every pass starts from the original.
         if preserve_initial_baseline:
             current_safe_map = initial_safe_map
             pre_render_report = {'mode':'RETAIN_PREVIOUS_GUARD_BASELINE',
                                  'reason':'Предыдущая проверка уже отклонила основную карту.'}
+        elif 'native_clock_plan' in initial_safe_map or 'native_clock_plan' in candidate_map:
+            # Exact Piece clocks cannot pass through the old array gate: it
+            # drops edit decisions and creates local zero-offset tempo ramps.
+            current_safe_map = (initial_safe_map if 'native_clock_plan' in initial_safe_map else candidate_map)
+            pre_render_report = {'mode': 'FROZEN_EXACT_CLOCK_PLAN',
+                                 'reason': 'Точный Piece-план проверяется без локального изменения часов.'}
         else:
             current_safe_map, pre_render_report = build_non_regressive_sync_map(
                 candidate_map,
@@ -556,45 +613,55 @@ def run_render_aware_safety_loop(
                 quarantine_radius_sec=RENDER_GUARD_QUARANTINE_RADIUS_SEC,
             )
 
-        max_abs = (
-            float(np.max(np.abs(current_safe_map["offset"])))
-            if len(current_safe_map["offset"])
-            else 0.0
-        )
+        sampling_map, structural_report = _audit_pre_render_plan(current_safe_map, selected)
+        if not structural_report['passed']:
+            structural_rejected = True
+            pass_records.append({'pass': pass_index, 'output': None,
+                                 'selection_reason': 'MUSICAL_INTEGRITY_REJECTED',
+                                 'pre_render_report': pre_render_report,
+                                 'musical_integrity': structural_report})
+            print('\nMUSICAL_INTEGRITY: рендер отменён. ' + structural_report['reason'])
+            break
+        max_abs = max(float(np.max(np.abs(piece.reference - piece.target)))
+                      for piece in sampling_map.pieces)
+        # All plan checks precede even the private candidate directory.
+        pass_dir.mkdir(parents=True, exist_ok=True)
 
         progress.update(
             10.0 + 20.0 * (pass_index - 1),
             f"Проверка реального рендера: проход {pass_index}/{RENDER_GUARD_MAX_PASSES}",
         )
 
-        if max_abs <= NO_REGRESSION_ZERO_MAP_SEC:
+        reuse_original = (max_abs <= 1e-12 and (
+            'native_clock_plan' not in current_safe_map
+            or abs(float(selected.target.duration) - float(selected.reference.duration)) <= 1e-9))
+        if reuse_original:
             render_result = copy_target_without_reencode(
                 selected.target,
                 codec_plan,
                 pass_dir,
             )
-        elif analysis.get('coarse_evidence') is not None:
-            # The spectral branch supplies an absolute source clock. Apply
-            # that clock continuously at native rate, without segmented WSOLA
-            # changing local events before their independent verification.
-            from coarse_native_render import render_native_coarse
-            render_result = render_native_coarse(
-                selected, current_safe_map, pass_dir, Progress(context),
-                codec_plan=codec_plan,
-            )
         else:
-            apply_map = build_apply_map(
-                current_safe_map,
-                selected.target.duration,
-                Progress(context),
-            )
-            render_result = render_target_with_sync_map(
-                selected,
-                apply_map,
-                pass_dir,
-                Progress(context),
-                codec_plan=codec_plan,
-            )
+            # Every accepted nonzero clock uses one native sampling position.
+            # There is no segmented atempo/WSOLA fallback for legacy callers.
+            from coarse_native_render import render_native_coarse
+            from pcm_core.levels import PCMHeadroomError
+            audio_render_attempts += 1
+            try:
+                render_result = render_native_coarse(
+                    selected, current_safe_map, pass_dir, Progress(context),
+                    codec_plan=codec_plan,
+                )
+            except PCMHeadroomError as error:
+                pass_records.append({
+                    'pass': pass_index, 'output': None,
+                    'selection_reason': 'PCM_HEADROOM_REJECTED',
+                    'headroom_check': error.report,
+                    'pre_render_report': pre_render_report,
+                })
+                print('\nРендер отменён: интерполяция требует недоступного запаса уровня PCM. '
+                      'Исходная громкость не изменяется; исходник сохранён.')
+                break
 
         rendered_path = render_result["output_path"]
         verification = verify_rendered_sync(
@@ -674,6 +741,7 @@ def run_render_aware_safety_loop(
             "max_abs_safe_offset_sec": max_abs,
             "comparison": comparison,
             "pre_render_report": pre_render_report,
+            "musical_integrity": structural_report,
         })
         final_render = render_result
         final_comparison = comparison
@@ -696,31 +764,8 @@ def run_render_aware_safety_loop(
         print(f"\n{context}: выявлено ухудшений — {len(bad_times)}.")
         preview = ", ".join(format_seconds(t) for t in bad_times[:12])
         print("Проблемные моменты: " + preview + (" …" if len(bad_times) > 12 else ""))
-        new_times = []
-        for bad_time in bad_times:
-            if not any(
-                abs(float(bad_time) - float(existing)) <= RENDER_GUARD_QUARANTINE_RADIUS_SEC
-                for existing in quarantine_times
-            ):
-                new_times.append(float(bad_time))
-
-        if not new_times:
-            # The renderer keeps producing a regression at a location already
-            # quarantined. A larger quarantine is needed; place auxiliary centers
-            # just outside the existing center to expand the excluded interval.
-            for bad_time in bad_times:
-                for delta in (-RENDER_GUARD_QUARANTINE_RADIUS_SEC, RENDER_GUARD_QUARANTINE_RADIUS_SEC):
-                    candidate = float(bad_time) + float(delta)
-                    if 0.0 < candidate < selected.target.duration:
-                        new_times.append(candidate)
-
-        if not new_times or pass_index >= RENDER_GUARD_MAX_PASSES:
-            break
-
-        quarantine_times = _merge_centers(
-            quarantine_times + new_times,
-            RENDER_GUARD_QUARANTINE_RADIUS_SEC,
-        )
+        print('Отменяется весь clock; локальные нулевые маски и повторные темповые рампы не создаются.')
+        break
 
     passed = selected_safe_result
     if not passed:
@@ -818,8 +863,14 @@ def run_render_aware_safety_loop(
         "pass_records": pass_records,
         "render_output": str(final_render["output_path"]),
         "output_created": not bool(final_render.get('copied_without_reencode')),
+        "audio_render_attempts": audio_render_attempts,
+        "musical_integrity": structural_report,
+        "musical_integrity_rejected": structural_rejected,
+        "alignment_certified_by_musical_integrity": False,
     }
 
+    (output_dir / 'MUSICAL_INTEGRITY.json').write_text(
+        json.dumps(structural_report, ensure_ascii=False, indent=2), encoding='utf-8')
     json_path = output_dir / RENDER_GUARD_JSON
     json_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2, default=float),
@@ -830,6 +881,9 @@ def run_render_aware_safety_loop(
     with report_path.open("w", encoding="utf-8") as file:
         file.write("RENDER-AWARE NON-REGRESSION REPORT\n")
         file.write("=" * 78 + "\n\n")
+        file.write('MUSICAL_INTEGRITY: ' + str((structural_report or {}).get('status', 'UNVERIFIED')) + '\n')
+        file.write(str((structural_report or {}).get('reason', 'План не проверен.')) + '\n')
+        file.write('Структура часов не подтверждает синхронизацию, границы монтажа или идеальное качество всей дорожки.\n\n')
         file.write(f"РЕЗУЛЬТАТ: {'ПРОЙДЕНО' if report['passed'] else 'ВОЗВРАТ К ИСХОДНОЙ ДОРОЖКЕ'}\n")
         file.write(f"ПРОХОДОВ ПОЛНОГО РЕНДЕРА: {report['passes']}\n")
         file.write(f"ИНТЕРВАЛ ПЛОТНОЙ ПРОВЕРКИ: {report['validation_interval_sec']:.1f} с\n")

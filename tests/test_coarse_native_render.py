@@ -167,6 +167,23 @@ class CoarseNativeRenderTests(unittest.TestCase):
             self.assertEqual(existing.read_bytes(), marker)
             self.assertEqual(_identity(source), original)
 
+    def test_double_precision_integer_path_rejects_interpolated_overload(self):
+        from pcm_core.levels import PCMHeadroomError
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sr, count = 48000, 4800
+            t = np.arange(count) / sr
+            signal = 1.2 * np.sin(2*np.pi*(sr/4)*t + np.pi/4)
+            self.assertLess(np.max(np.abs(signal)), .85)
+            source = root / 'legal_source.wav'
+            _write(source, np.rint(signal * 2**31).astype('<i4'), 'pcm_s32le', sr)
+            before = _identity(source)
+            selected = SimpleNamespace(target=probe_audio_file(source), reference=SimpleNamespace(duration=count/sr))
+            with self.assertRaises(PCMHeadroomError):
+                render_native_coarse(selected, _clock(count/sr, offset=-.5/sr), root / 'output', None)
+            self.assertEqual(_identity(source), before)
+            self.assertFalse(list((root / 'output').rglob('*.wav')))
+
 
 if __name__ == '__main__':
     unittest.main()
