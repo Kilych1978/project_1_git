@@ -35,6 +35,17 @@ from diagnostics import diagnostic_session, register_sync_outcome
 from sync_outcome import assess_sync_outcome, saved_baseline_plan, save_sync_outcome
 from coarse_alignment import run_general_alignment_stage, NoCommonAudio
 
+
+def _report_missing_alignment(reason, output_dir):
+    outcome = assess_sync_outcome({}, output_created=False)
+    outcome['message_ru'] = (str(reason) +
+        ' Новый аудиофайл не создан; исходные дорожки сохранены.')
+    save_sync_outcome(output_dir, outcome)
+    register_sync_outcome(outcome)
+    print(outcome['headline_ru'])
+    print(outcome['message_ru'])
+
+
 @diagnostic_session
 def main():
 
@@ -129,19 +140,33 @@ def main():
     print("ШАГ 3/12")
     print("-" * 78)
 
+    alignment_error = None
     try:
         alignment = run_general_alignment_stage(selected, output_dir, analysis, progress)
     except NoCommonAudio as error:
-        outcome = assess_sync_outcome({}, output_created=False)
-        outcome['message_ru'] = str(error) + ' Новый аудиофайл не создан; исходные дорожки сохранены.'
-        save_sync_outcome(output_dir, outcome)
-        register_sync_outcome(outcome)
-        print(outcome['headline_ru'])
-        print(outcome['message_ru'])
-        return
-
-    print_initial_alignment_report(alignment, output_dir)
+        # Original physical banks may still support a longer source-clock
+        # comparison even when short spectral windows are locally ambiguous.
+        alignment_error = str(error)
+        alignment = {'local_results': []}
     stable_proposal = prepare_stable_alignment(analysis, alignment, selected, output_dir, Progress())
+    from source_clock_display import prepare_source_clock_display
+    source_display = prepare_source_clock_display(stable_proposal,
+        selected.target.duration, selected.reference.duration)
+    if source_display is not None:
+        if analysis.get('coarse_evidence') is not None:
+            from onset_evidence import RegionalOnsetEvidence
+            from diagnostics import register_analysis_resource
+            analysis['coarse_evidence'] = RegionalOnsetEvidence(
+                analysis['coarse_evidence'], stable_proposal['plan_candidate'])
+            analysis['coarse_evidence_kind'] = 'onset_common_audio_with_protected_spectral_pcm'
+            register_analysis_resource(analysis['coarse_evidence'])
+        from coarse_alignment import _persist_alignment
+        alignment = _persist_alignment(selected, output_dir, analysis, source_display['rows'], progress,
+                                        evidence_kind='regional_source_coarse_clock')
+    elif alignment_error is not None:
+        _report_missing_alignment(alignment_error, output_dir)
+        return
+    print_initial_alignment_report(alignment, output_dir)
 
     # ========================================================
     # ШАГ 4 — BASE MAP
@@ -151,11 +176,18 @@ def main():
     print("ШАГ 4/12")
     print("-" * 78)
 
-    base_map_result = build_final_sync_map(
-        alignment,
-        selected.target.duration,
-        progress,
-    )
+    if source_display is not None:
+        base_map_result = source_display['map_result']
+        print('Карта строится по подтверждённым исходным участкам с постоянной скоростью.')
+    else:
+        try:
+            base_map_result = build_final_sync_map(alignment, selected.target.duration, progress)
+        except RuntimeError as error:
+            if ('слишком мало надёжных якорей' not in str(error)
+                    and 'нет ни одной пригодной точки' not in str(error)):
+                raise
+            _report_missing_alignment(str(error), output_dir)
+            return
 
     save_map_quality_jpeg(output_dir, base_map_result, progress)
 
@@ -182,9 +214,8 @@ def main():
     print("-" * 78)
 
     confidence_progress = Progress()
-    confidence_result = classify_local_measurements(
-        alignment["local_results"]
-    )
+    confidence_result = (classify_local_measurements(alignment['local_results'])
+                         if source_display is None else {'class':source_display['trusted']['classes']})
 
     classes = confidence_result["class"]
     strong_count = sum(value == "STRONG" for value in classes)
@@ -199,15 +230,17 @@ def main():
     print()
     if analysis.get('coarse_evidence') is not None:
         print('Здесь оцениваются общие звуковые признаки. Совпадение PCM проверяется отдельно.')
-    print(f"STRONG      : {strong_count}")
-    print(f"ACCEPTABLE  : {acceptable_count}")
-    print(f"WEAK        : {weak_count}")
-    print(f"INVALID     : {invalid_count}")
+    if source_display is not None:
+        print('Подтверждённых исходных участков:', len(source_display['rows']))
+        print('Оценки относятся к общим звуковым событиям; это не доказательство точности PCM.')
+    else:
+        print(f"STRONG      : {strong_count}")
+        print(f"ACCEPTABLE  : {acceptable_count}")
+        print(f"WEAK        : {weak_count}")
+        print(f"INVALID     : {invalid_count}")
 
-    trusted = build_confidence_aware_anchors(
-        confidence_result,
-        confidence_progress,
-    )
+    trusted = (source_display['trusted'] if source_display is not None else
+               build_confidence_aware_anchors(confidence_result, confidence_progress))
 
     trusted_count = len(trusted["anchor_times"])
     print()
@@ -227,15 +260,14 @@ def main():
     print("ШАГ 6/12")
     print("-" * 78)
 
-    confidence_map = build_confidence_aware_map(
-        trusted,
-        selected.target.duration,
-        confidence_progress,
-    )
-    if analysis.get('coarse_evidence') is not None:
-        from coarse_clock import map_with_global_clock
-        confidence_map = map_with_global_clock(confidence_map, analysis['coarse_evidence'].global_clock)
-    confidence_map = stable_candidate_map(stable_proposal, confidence_map)
+    if source_display is not None:
+        confidence_map = source_display['map_result']['map']
+    else:
+        confidence_map = build_confidence_aware_map(trusted, selected.target.duration, confidence_progress)
+        if analysis.get('coarse_evidence') is not None:
+            from coarse_clock import map_with_global_clock
+            confidence_map = map_with_global_clock(confidence_map, analysis['coarse_evidence'].global_clock)
+        confidence_map = stable_candidate_map(stable_proposal, confidence_map)
 
     comparison = compare_old_new_maps(
         base_map_result["map"],
@@ -1026,6 +1058,9 @@ def main():
             if final_sync_map.get('native_clock_plan') else 'REFERENCE = TARGET + OFFSET'),
         "sampling_policy": "STABLE_AFFINE_CLOCKS_ONLY",
         "stable_clock_proposal_status": stable_proposal.get('status'),
+        "source_clock_proposal_basis": stable_proposal.get('proposal_basis', 'RAW_PCM'),
+        "source_clock_is_raw_proof": bool(stable_proposal.get('plan_candidate') is not None
+            and stable_proposal.get('proposal_basis') != 'REGIONAL_SOURCE_ONSETS'),
         **map_report_coordinates,
         "apply_min_tempo": float(apply_map["min_tempo"]),
         "apply_max_tempo": float(apply_map["max_tempo"]),

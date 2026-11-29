@@ -41,13 +41,14 @@ def _save_report(directory, report):
     (directory / 'COARSE_MATCH_REPORT_RU.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8-sig')
 
 
-def _persist_alignment(selected, directory, analysis, rows, progress):
+def _persist_alignment(selected, directory, analysis, rows, progress, *,
+                       evidence_kind='spectral_common_audio'):
     offsets = [float(r['offset']) for r in rows if r.get('offset') is not None]
     global_result = {'coarse_offset': float(np.median(offsets)),
                      'reference_duration': float(selected.reference.duration),
                      'target_duration': float(selected.target.duration),
                      'results': [dict(r) for r in rows],
-                     'evidence_kind': 'spectral_common_audio'}
+                     'evidence_kind': evidence_kind}
     aligner.save_global_results_csv(directory, global_result)
     aligner.save_local_anchor_csv(directory, rows)
     aligner.save_analysis_state(directory, global_result, rows)
@@ -57,7 +58,7 @@ def _persist_alignment(selected, directory, analysis, rows, progress):
     aligner.save_global_alignment_jpeg(directory, global_result, progress)
     aligner.save_local_anchor_jpeg(directory, rows, progress)
     summary = aligner.calculate_initial_sync_summary(global_result, rows)
-    summary['evidence_kind'] = 'spectral_common_audio'
+    summary['evidence_kind'] = evidence_kind
     aligner.save_initial_sync_summary(directory, summary)
     return {'global_result': global_result, 'local_results': rows, 'summary': summary}
 
@@ -183,6 +184,16 @@ def run_general_alignment_stage(selected, directory, analysis, progress):
                       message='Новые опорные точки подтверждаются отдельными звуковыми окнами.')
         if legacy_error is not None:
             report['classic_alignment_error'] = legacy_error
+        # Keep the original physical banks even when this particular spectral
+        # matcher is weak. The independent source-clock observer still needs
+        # every retained channel, not the legacy first-channel measurements.
+        # Ownership transfers only after both banks and their observations
+        # have been constructed successfully.
+        from diagnostics import register_analysis_resource
+        register_analysis_resource(evidence)
+        analysis['coarse_evidence'] = evidence
+        analysis['coarse_evidence_kind'] = 'spectral_common_audio'
+        analysis['coarse_source_observations'] = observations
         if len(rows) < 5:
             report.update(mode='INSUFFICIENT_COMMON_AUDIO',
                           message='Недостаточно независимых опорных точек для новой карты времени.')
@@ -192,11 +203,6 @@ def run_general_alignment_stage(selected, directory, analysis, progress):
             raise NoCommonAudio(report['message'])
         _save_report(directory, report)
         result = _persist_alignment(selected, directory, analysis, rows, progress)
-        analysis['coarse_evidence'] = evidence
-        analysis['coarse_evidence_kind'] = 'spectral_common_audio'
-        analysis['coarse_source_observations'] = observations
-        from diagnostics import register_analysis_resource
-        register_analysis_resource(evidence)
         return result
     except NoCommonAudio:
         raise

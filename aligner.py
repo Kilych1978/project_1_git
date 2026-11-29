@@ -1198,7 +1198,8 @@ def save_local_anchor_csv(
                     ),
 
                     (
-                        f"{result['second_correlation']:.6f}"
+                        '' if result.get('second_correlation') is None
+                        else f"{result['second_correlation']:.6f}"
                     ),
 
                     (
@@ -1277,7 +1278,8 @@ def save_global_results_csv(
                     ),
 
                     (
-                        f"{result['second_correlation']:.6f}"
+                        '' if result.get('second_correlation') is None
+                        else f"{result['second_correlation']:.6f}"
                     ),
 
                     (

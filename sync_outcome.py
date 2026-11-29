@@ -13,6 +13,8 @@ MIN_TRUSTED_WINDOWS = 3
 MIN_COMMON_FRACTION = .60
 MIN_TIME_COVERAGE = .80
 TIME_BINS = 6
+ONSET_PRIMARY_GRID = 'ONSET_FIXED_REFERENCE_PRIMARY'
+MIN_PRIMARY_COMMON_FRACTION = .70
 
 
 def _number(value):
@@ -41,7 +43,7 @@ def _identity_plan(plan):
     return True
 
 
-def _coverage(windows, scheduled, duration):
+def _coverage(windows, scheduled, duration, *, min_common_fraction=MIN_COMMON_FRACTION):
     common_fraction = len(windows) / max(1, scheduled)
     bins = set()
     duration = _number(duration)
@@ -52,11 +54,44 @@ def _coverage(windows, scheduled, duration):
                 bins.add(min(TIME_BINS - 1, int(position / duration * TIME_BINS)))
     time_fraction = len(bins) / TIME_BINS
     sufficient = (len(windows) >= MIN_TRUSTED_WINDOWS
-                  and common_fraction >= MIN_COMMON_FRACTION
+                  and common_fraction >= min_common_fraction
                   and time_fraction >= MIN_TIME_COVERAGE)
     return {'trusted_windows': len(windows), 'scheduled_windows': scheduled,
             'common_fraction': common_fraction, 'time_bin_fraction': time_fraction,
             'time_bins': sorted(bins), 'sufficient': sufficient}
+
+
+def _known_primary_source(row):
+    """An output match cannot discover an event missing in the original."""
+    before = _number(row.get('before_selected_offset', row.get('before_offset')))
+    score = _number(row.get('before_selected_correlation', row.get('before_correlation')))
+    return (row.get('source_event_known') is True
+            and _number(row.get('source_event_time')) is not None
+            and before is not None and score is not None and score >= .30)
+
+
+def _is_primary_row(row):
+    return (row.get('timing_grid') == ONSET_PRIMARY_GRID
+            and row.get('evidence_kind') == 'onset_common_audio')
+
+
+def _known_event_veto(row):
+    """Keep positive source evidence even when its output verifier is lost."""
+    if row.get('source_event_known') is not True:
+        return None
+    if row.get('feature_verification_lost') or row.get('feature_map_event_omitted'):
+        return dict(time=row.get('reference_time', row.get('target_time')),
+                    residual_sec=None, source=row.get('evidence_kind', 'known_source_event'),
+                    reason='KNOWN_SOURCE_EVENT_LOST_OR_OMITTED')
+    error = _number(row.get('after_error'))
+    uncertainty = _number(row.get('uncertainty_sec')) if row.get('feature_backend') else 0.
+    # Positive, measurable discrepancies remain a veto even if this backend's
+    # bidirectional summary is unavailable. UNKNOWN measurements have no error.
+    if error is not None and uncertainty is not None and error-uncertainty > ALIGNMENT_TOLERANCE_SEC:
+        return dict(time=row.get('reference_time', row.get('target_time')),
+                    residual_sec=error, source=row.get('evidence_kind', 'known_source_event'),
+                    reason='KNOWN_SOURCE_EVENT_DISCREPANCY')
+    return None
 
 
 def assess_sync_outcome(verification, pcm_report=None, *, output_created=False,
@@ -71,6 +106,9 @@ def assess_sync_outcome(verification, pcm_report=None, *, output_created=False,
     pcm_report = pcm_report or {}
     render_guard = render_guard or {}
     envelope_rows = verification.get('validation_points', [])
+    # The observer declares this grid before the render. Its complete schedule
+    # includes UNKNOWN rows; auxiliary methods never select the denominator.
+    primary_rows = [row for row in envelope_rows if _is_primary_row(row)]
     if duration is None:
         duration = verification.get('output_duration')
         info = verification.get('output_info')
@@ -118,6 +156,10 @@ def assess_sync_outcome(verification, pcm_report=None, *, output_created=False,
     ambiguous_count = 0
     weak_count = 0
     for row in envelope_rows:
+        is_primary = _is_primary_row(row)
+        if is_primary and not _known_primary_source(row):
+            ambiguous_count += 1
+            continue
         status = row.get('bidir_status')
         if status not in ('CONFIRMED_MAP', 'CONFIRMED_DISCREPANCY'):
             if status == 'CONSISTENT_BUT_WEAK':
@@ -134,6 +176,9 @@ def assess_sync_outcome(verification, pcm_report=None, *, output_created=False,
             continue
         item = {'time': row.get('reference_time', row.get('target_time')),
                 'residual_sec': residual, 'source': 'bidirectional_envelope'}
+        if is_primary:
+            item['timing_grid'] = ONSET_PRIMARY_GRID
+            item['evidence_kind'] = 'onset_common_audio'
         if row.get('feature_backend'):
             uncertainty = _number(row.get('uncertainty_sec'))
             if uncertainty is None or uncertainty < 0:
@@ -154,6 +199,38 @@ def assess_sync_outcome(verification, pcm_report=None, *, output_created=False,
     spectral_mismatches = [row for row in spectral
                           if abs(row['residual_sec'])-row['uncertainty_sec'] > ALIGNMENT_TOLERANCE_SEC]
     mismatches = pcm_mismatches + envelope_mismatches + spectral_mismatches
+    primary_coverage = None
+    auxiliary_summary = None
+    source_event_vetoes = []
+    if primary_rows:
+        primary_known = [row for row in spectral if _is_primary_row(row)]
+        primary_aligned = [row for row in spectral_aligned if _is_primary_row(row)]
+        primary_coverage = _coverage(primary_aligned, len(primary_rows), duration,
+                                     min_common_fraction=MIN_PRIMARY_COMMON_FRACTION)
+        primary_coverage.update(timing_grid=ONSET_PRIMARY_GRID, known_windows=len(primary_known),
+                                unknown_windows=len(primary_rows)-len(primary_known),
+                                aligned_windows=len(primary_aligned),
+                                known_source_windows=sum(_known_primary_source(row) for row in primary_rows),
+                                known_fraction=len(primary_known)/len(primary_rows),
+                                minimum_known_fraction=MIN_PRIMARY_COMMON_FRACTION,
+                                selection_basis='DECLARED_FIXED_REFERENCE_GRID_BEFORE_RENDER')
+        auxiliary_rows = [row for row in envelope_rows if not _is_primary_row(row)]
+        for row in envelope_rows:
+            # Missing original primary evidence stays UNKNOWN, including when
+            # an after-only match happens to look perfect.
+            if _is_primary_row(row) and not _known_primary_source(row):
+                continue
+            veto = _known_event_veto(row)
+            if veto is not None:
+                source_event_vetoes.append(veto)
+        auxiliary_vetoes = [veto for row in auxiliary_rows if (veto := _known_event_veto(row)) is not None]
+        auxiliary_summary = dict(scheduled_windows=len(auxiliary_rows),
+                                 known_source_windows=sum(row.get('source_event_known') is True for row in auxiliary_rows),
+                                 unknown_source_windows=sum(row.get('source_event_known') is not True for row in auxiliary_rows),
+                                 known_event_veto_count=len(auxiliary_vetoes),
+                                 known_event_loss_count=sum(veto['residual_sec'] is None for veto in auxiliary_vetoes),
+                                 pcm_report_scheduled_windows=len(pcm_rows),
+                                 coverage_role='AUXILIARY_CORROBORATION_AND_KNOWN_EVENT_VETO_ONLY')
     pcm_bad = any(row.get('status') in ('REGRESSION', 'RESIDUAL_TOO_LARGE') for row in pcm_rows)
     verified_pcm_improvement = (pcm_report.get('status') == 'PCM_REFINED'
                                 and len(improved) >= 3 and not pcm_bad)
@@ -164,8 +241,10 @@ def assess_sync_outcome(verification, pcm_report=None, *, output_created=False,
     improvement_verified = bool(output_created and (verified_pcm_improvement or verified_coarse_improvement))
     common_sufficient = (pcm_coverage['sufficient'] or envelope_coverage['sufficient']
                          or spectral_coverage['sufficient'])
-    alignment_confirmed = bool(common_sufficient and not mismatches and not pcm_bad)
-    if mismatches or pcm_bad:
+    if primary_coverage is not None:
+        common_sufficient = primary_coverage['sufficient']
+    alignment_confirmed = bool(common_sufficient and not mismatches and not pcm_bad and not source_event_vetoes)
+    if mismatches or pcm_bad or source_event_vetoes:
         status = 'IMPROVED_NOT_FULLY_ALIGNED' if improvement_verified else 'NOT_SYNCHRONIZED'
     elif alignment_confirmed:
         status = 'SYNCHRONIZED' if output_created else 'ALREADY_ALIGNED'
@@ -196,7 +275,7 @@ def assess_sync_outcome(verification, pcm_report=None, *, output_created=False,
     headline, message = messages[status]
     if not output_created and status not in ('ALREADY_ALIGNED',):
         message += ' Исходная дорожка сохранена без изменений; новый аудиофайл не создан.'
-    return {'schema': 1, 'status': status, 'headline_ru': headline, 'message_ru': message,
+    result = {'schema': 1, 'status': status, 'headline_ru': headline, 'message_ru': message,
             'alignment_confirmed': alignment_confirmed, 'improvement_verified': improvement_verified,
             'output_created': bool(output_created), 'scope': 'sampled_common_audio_windows',
             'alignment_tolerance_sec': ALIGNMENT_TOLERANCE_SEC,
@@ -209,6 +288,12 @@ def assess_sync_outcome(verification, pcm_report=None, *, output_created=False,
             'weak_envelope_windows': weak_count,
             'non_regression_passed': render_guard.get('passed'),
             'process_completion_is_alignment_proof': False}
+    if primary_coverage is not None:
+        result.update(primary_evidence=primary_coverage, auxiliary_evidence=auxiliary_summary,
+                      timing_evidence_grid=ONSET_PRIMARY_GRID,
+                      known_source_event_vetoes=source_event_vetoes,
+                      known_source_event_veto_count=len(source_event_vetoes))
+    return result
 
 
 def saved_baseline_plan(directory):
@@ -232,6 +317,15 @@ def save_sync_outcome(directory, outcome):
              + str(outcome.get('spectral_evidence', {}).get('trusted_windows', 0)),
              'Подтверждённых окон с остатком выше допуска: ' + str(outcome['confirmed_mismatch_count']),
              '', 'Это оценка по измеренным общим звуковым окнам, а не гарантия совпадения неизвестного или различающегося звука.']
+    if outcome.get('primary_evidence') is not None:
+        primary, auxiliary = outcome['primary_evidence'], outcome['auxiliary_evidence']
+        lines += ['', 'Основная проверка: заранее заданная сетка onset-окон по времени эталона.',
+                  'Запланировано / измерено / совмещено: '
+                  + f"{primary['scheduled_windows']} / {primary['known_windows']} / {primary['aligned_windows']}",
+                  'Неизвестных окон основной сетки: ' + str(primary['unknown_windows']),
+                  'Дополнительных проверочных окон: ' + str(auxiliary['scheduled_windows']),
+                  'Ранее известных событий, потерявших проверку в дополнительных окнах: '
+                  + str(auxiliary['known_event_loss_count'])]
     (directory / 'SYNC_OUTCOME_RU.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8-sig')
     prefix = ('ИТОГ СИНХРОНИЗАЦИИ ПО НЕЗАВИСИМЫМ ЗВУКОВЫМ ПРОВЕРКАМ\n'
               + outcome['headline_ru'] + '\n' + outcome['message_ru']

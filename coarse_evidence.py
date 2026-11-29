@@ -340,7 +340,9 @@ class CoarseEvidence:
         original_indices = bool(physical) and all(p.startswith('c') and p[1:].isdigit() for p in physical)
         if len(physical) == output_info.channels and (not output_info.channel_layout or original_indices):
             info = replace(output_info, channel_layout=list(physical))
-        bank = build_features_file(info, Path(output_dir) / '_render_spectral_features', progress, role='Готовый файл')
+        bank = build_features_file(info, Path(output_dir) / '_render_spectral_features', progress,
+                                   role='Готовый файл',
+                                   retain_pcm=getattr(original, '_retain_for_onset', False))
         evidence = CoarseEvidence(original.reference_bank, bank, self.search_radius,
                                   self.window_sec, _source=original)
         evidence._owns_target = True

@@ -118,7 +118,11 @@ def _normalise(rows, duration, default_uncertainty, window_sec):
         if lower > upper + _NUMERICAL_SEC:
             unverified.append(dict(ids=list(ids), input_indices=list(indices), status='AMBIGUOUS',
                                    source_time=group[0].source, reference_time=None,
-                                   reason='Conflicting observations name the same source event.'))
+                                   reason='Conflicting observations name the same source event.',
+                                   observations=[dict(ids=list(p.ids), input_indices=list(p.input_indices),
+                                                      source_time=p.source, reference_time=p.reference,
+                                                      reference_interval_sec=[p.lower, p.upper],
+                                                      uncertainty_sec=p.uncertainty) for p in group]))
         else:
             duplicates += len(group) - 1
             smallest = min(p.uncertainty for p in group)
@@ -241,7 +245,10 @@ def _transition(left, right, max_rate_change):
                 continuous_rate_cone_violation=bool(cone_violation),
                 continuous_rate_assumption=[1. - max_rate_change, 1. + max_rate_change],
                 evidence='SUPPORTED_AFFINE_BRANCHES_REQUIRE_BOUNDARY_CONFIRMATION',
-                interpolation_as_tempo_ramp_allowed=False)
+                interpolation_as_tempo_ramp_allowed=False,
+                proposal_status='UNRESOLVED_TRANSITION', boundary_type='UNKNOWN',
+                continuous_transition_excluded=bool(cone_violation),
+                cut_authorized=False, render_authorized=False)
 
 
 def _context_subset(points, begin, end, *, near_end=False, min_points=3):
@@ -286,10 +293,80 @@ def _isolated_outliers(points, min_points, min_span, max_rate_change):
     bad = set(candidates)
     rejected = [dict(source_time=p.source, reference_time=p.reference,
                      uncertainty_sec=p.uncertainty, train_ids=list(p.ids),
+                     input_indices=list(p.input_indices),
+                     reference_interval_sec=[p.lower, p.upper],
                      reason='ISOLATED_CONFLICT_WITH_TWO_SIDED_CLOCK_SUPPORT',
                      still_requires_independent_validation=True)
                 for i, p in enumerate(points) if i in bad]
     return [p for i, p in enumerate(points) if i not in bad], rejected, False
+
+
+def _provisional_branches(points, min_points, min_span, max_rate_change):
+    """Recover sustained local support without claiming a complete partition.
+
+    Unlike an isolated-outlier proposal, a fragment never spans a known event
+    it cannot fit.  The four-window span and extra observations keep this
+    diagnostic from turning individual notes into clocks.  All observations
+    within each returned range still enter the interval feasibility test.
+    """
+    required_points = max(6, min_points)
+    required_span = 4. * min_span
+    n, begin = len(points), 0
+    models = []
+    while begin + required_points <= n and len(models) < _MAX_BOUNDARIES:
+        end = begin + required_points
+        while end <= n and points[end - 1].source - points[begin].source < required_span:
+            end += 1
+        if end > n:
+            break
+        model = _fit(points[begin:end], required_points, required_span, max_rate_change)
+        if model is None:
+            begin += 1
+            continue
+        # Feasibility is monotone when adding original interval constraints.
+        # A binary search bounds work even for thousands of dense events.
+        feasible_end, upper_end = end, n + 1
+        while feasible_end + 1 < upper_end:
+            middle = (feasible_end + upper_end) // 2
+            longer = _fit(points[begin:middle], required_points, required_span, max_rate_change)
+            if longer is None:
+                upper_end = middle
+            else:
+                feasible_end, model = middle, longer
+        models.append(model)
+        begin = feasible_end
+    return models
+
+
+def _unresolved_relation(left, right, max_rate_change):
+    """Describe a bracket; do not infer its contents from fitted endpoints."""
+    relation = _transition(left, right, max_rate_change)
+    if relation is not None:
+        return relation
+    lp, rp = left['_points'][-1], right['_points'][0]
+    return dict(source_bracket_sec=[lp.source, rp.source],
+                reference_bracket_sec=[lp.reference, rp.reference],
+                direction='UNKNOWN', boundary_type='UNKNOWN',
+                proposal_status='UNRESOLVED_TRANSITION',
+                continuous_transition_excluded=False,
+                continuous_rate_cone_violation=False,
+                continuous_rate_assumption=[1. - max_rate_change, 1. + max_rate_change],
+                evidence='LOCAL_AFFINE_SUPPORT_DOES_NOT_IDENTIFY_TRANSITION',
+                reference_order_supported=bool(rp.lower > lp.upper + _NUMERICAL_SEC),
+                boundary_verified=False, chosen_source_cut=None,
+                interpolation_as_tempo_ramp_allowed=False,
+                cut_authorized=False, render_authorized=False)
+
+
+def _unassigned(points, models):
+    used = {i for model in models for i in model['input_indices']}
+    return [dict(train_ids=list(point.ids), input_indices=list(point.input_indices),
+                 source_time=point.source, reference_time=point.reference,
+                 reference_interval_sec=[point.lower, point.upper],
+                 uncertainty_sec=point.uncertainty,
+                 reason='CONFIRMED_EVENT_OUTSIDE_PROPOSED_AFFINE_SUPPORT',
+                 still_requires_independent_validation=True)
+            for point in points if any(i not in used for i in point.input_indices)]
 
 
 def _unsupported(points, unverified, rejected, transitions, duration, window_sec):
@@ -319,7 +396,9 @@ def _unsupported(points, unverified, rejected, transitions, duration, window_sec
                                   reason=item.get('reason', 'UNVERIFIED_SOURCE_OBSERVATION')))
     for transition in transitions:
         begin, end = transition['source_bracket_sec']
-        intervals.append(dict(start_sec=begin, end_sec=end, reason='UNRESOLVED_EDIT_BOUNDARY'))
+        reason = ('UNRESOLVED_EDIT_BOUNDARY' if transition.get('continuous_transition_excluded')
+                  else 'UNRESOLVED_CLOCK_TRANSITION')
+        intervals.append(dict(start_sec=begin, end_sec=end, reason=reason))
     return sorted(intervals, key=lambda interval: (interval['start_sec'], interval['end_sec'], interval['reason']))
 
 
@@ -344,6 +423,12 @@ def fit_stable_clocks(observations, duration=None, *, window_sec=6., max_rate_ch
     No returned model authorises an edit, extrapolation, or publication. All
     original independent event/render guards remain mandatory. In particular,
     unknown observations and rejected isolated anchors remain unsupported.
+
+    ``segments`` preserves the established proposal interface. A failed full
+    partition may still expose sustained ``candidate_segments`` for further
+    source investigation; these never form a sampling plan. ``proposal_kind``
+    distinguishes these cases, and ``all_confirmed_events_fit_one_clock`` is
+    false whenever a known contradiction was excluded from a one-clock fit.
     """
     window_sec, max_rate_change = float(window_sec), float(max_rate_change)
     min_span = window_sec if min_span_sec is None else float(min_span_sec)
@@ -366,21 +451,50 @@ def fit_stable_clocks(observations, duration=None, *, window_sec=6., max_rate_ch
                                   min_points=min_points, min_span_sec=min_span,
                                   default_uncertainty_sec=default_uncertainty,
                                   max_observation_uncertainty_sec=window_sec,
+                                  provisional_min_points=max(6, min_points),
+                                  provisional_min_span_sec=4. * min_span,
                                   max_observations=_MAX_ANCHORS, max_transition_candidates=_MAX_BOUNDARIES),
                   input_count=len(rows), distinct_confirmed_events=len(points),
                   retained_confirmed_events=len(points),
                   compatible_duplicate_count=duplicate_count, unverified_observations=unverified,
                   rejected_anchors=[], segments=[], transitions=[], unsupported_intervals=[],
+                  candidate_segments=[], candidate_transitions=[],
+                  unassigned_confirmed_observations=[], proposal_kind='NO_SUPPORTED_CLOCK',
+                  all_confirmed_events_fit_one_clock=False,
+                  all_retained_events_fit_one_clock=False,
+                  boundary_verified=False, cut_authorized=False, render_authorized=False,
+                  multi_clock_ready=False,
                   unknown_offsets_filled_with_zero=False, time_varying_rates_generated=False)
 
-    def finish(models, transitions, reason):
+    def finish(models, transitions, reason, candidates=None, candidate_transitions=None):
+        candidates = [] if candidates is None else candidates
+        candidate_transitions = [] if candidate_transitions is None else candidate_transitions
         report['segments'] = [_public(model, i) for i, model in enumerate(models)]
         report['transitions'] = transitions
+        report['candidate_segments'] = [_public(model, i) for i, model in enumerate(candidates)]
+        report['candidate_transitions'] = candidate_transitions
         report['reason'] = reason
         if models:
             report['status'] = 'STABLE_CLOCKS_PROPOSED'
+        if len(models) == 1:
+            report['all_retained_events_fit_one_clock'] = True
+            report['all_confirmed_events_fit_one_clock'] = not report['rejected_anchors'] and not any(
+                item.get('observations') or item.get('status') == 'CONFIRMED' for item in unverified)
+            report['proposal_kind'] = ('ONE_AFFINE_CLOCK_PROPOSAL' if
+                                       report['all_confirmed_events_fit_one_clock'] else
+                                       'ONE_AFFINE_CLOCK_WITH_UNSUPPORTED_CONFLICTS')
+        elif models:
+            report['proposal_kind'] = 'AFFINE_BRANCHES_UNVERIFIED_BOUNDARIES'
+        elif candidates:
+            report['proposal_kind'] = 'CANDIDATE_BRANCHES_UNRESOLVED_TRANSITIONS'
+        supported = models or candidates
+        report['unassigned_confirmed_observations'] = _unassigned(points, supported)
+        report['all_retained_events_assigned_to_proposals'] = bool(supported) and not report[
+            'unassigned_confirmed_observations']
         report['unsupported_intervals'] = _unsupported(
-            points, unverified, report['rejected_anchors'], transitions, duration, window_sec)
+            points, unverified,
+            report['rejected_anchors'] + report['unassigned_confirmed_observations'],
+            transitions or candidate_transitions, duration, window_sec)
         if not models:
             begin = 0. if duration is not None else points[0].source if points else None
             end = duration if duration is not None else points[-1].source if points else None
@@ -388,6 +502,28 @@ def fit_stable_clocks(observations, duration=None, *, window_sec=6., max_rate_ch
                 report['unsupported_intervals'].insert(0, dict(
                     start_sec=begin, end_sec=end, reason='NO_STABLE_CLOCK_MODEL'))
         return report
+
+    def unresolved(reason):
+        # A legacy isolated-outlier proposal may span its explicitly unsupported
+        # event. Local recovery is stricter: known rejected events split support
+        # rather than disappearing inside a candidate branch's source range.
+        conflicts = report['rejected_anchors'] + [item for item in unverified if item.get('observations')]
+        times = [point.source for point in points]
+        cut_indices = sorted({0, len(points), *(int(np.searchsorted(times, item['source_time']))
+                                               for item in conflicts)})
+        candidates = []
+        for begin, end in zip(cut_indices, cut_indices[1:]):
+            candidates.extend(_provisional_branches(
+                points[begin:end], min_points, min_span, max_rate_change))
+        candidates = candidates[:_MAX_BOUNDARIES]
+        relations = [{**_unresolved_relation(left, right, max_rate_change),
+                      'left_segment_id': i, 'right_segment_id': i + 1}
+                     for i, (left, right) in enumerate(zip(candidates, candidates[1:]))]
+        if candidates:
+            report['candidate_coverage'] = 'LOCAL_CONTIGUOUS_SUPPORT_ONLY'
+            report['candidate_min_points'] = max(6, min_points)
+            report['candidate_min_span_sec'] = 4. * min_span
+        return finish([], [], reason, candidates, relations)
 
     if len(points) < min_points:
         return finish([], [], report['reason'])
@@ -398,7 +534,7 @@ def fit_stable_clocks(observations, duration=None, *, window_sec=6., max_rate_ch
     report['rejected_anchors'] = rejected
     report['retained_confirmed_events'] = len(points)
     if too_many_conflicts:
-        return finish([], [], 'TOO_MANY_OR_NONISOLATED_CONFLICTS')
+        return unresolved('TOO_MANY_OR_NONISOLATED_CONFLICTS')
     whole = _fit(points, min_points, min_span, max_rate_change)
     if whole is not None:
         return finish([whole], [], 'ONE_STABLE_CLOCK_WITH_UNSUPPORTED_ISOLATED_EVENT' if rejected
@@ -438,9 +574,9 @@ def fit_stable_clocks(observations, duration=None, *, window_sec=6., max_rate_ch
         if found:
             boundaries.append(k)
     if not boundaries:
-        return finish([], [], 'RESIDUAL_DRIFT_OR_UNSUPPORTED_CLOCK_CHANGE')
+        return unresolved('RESIDUAL_DRIFT_OR_UNSUPPORTED_CLOCK_CHANGE')
     if len(boundaries) > _MAX_BOUNDARIES:
-        return finish([], [], 'TOO_MANY_CLOCK_CHANGES_FOR_A_STABLE_PROPOSAL')
+        return unresolved('TOO_MANY_CLOCK_CHANGES_FOR_A_STABLE_PROPOSAL')
     report['transition_candidate_count'] = len(boundaries)
     knots = [0, *boundaries, n]
     # States retain the last segment so every adjacent model pair must pass
@@ -472,7 +608,7 @@ def fit_stable_clocks(observations, duration=None, *, window_sec=6., max_rate_ch
                 states[(start_i, end_i)] = best
     complete = [value for (start_i, end_i), value in states.items() if end_i == len(knots) - 1]
     if not complete:
-        return finish([], [], 'NO_SUPPORTED_STABLE_PARTITION')
+        return unresolved('NO_SUPPORTED_STABLE_PARTITION')
     best = min(complete, key=lambda item: (item[0], len(item[1])))
     transitions = [{**item, 'left_segment_id': i, 'right_segment_id': i + 1}
                    for i, item in enumerate(best[2])]
@@ -480,7 +616,6 @@ def fit_stable_clocks(observations, duration=None, *, window_sec=6., max_rate_ch
         # Parallel plateaus alone cannot distinguish a discontinuity from a
         # smooth sigmoid inside a sparsely observed interval. Preserve these
         # branches for denser/raw investigation, not as a usable clock plan.
-        report['candidate_segments'] = [_public(model, i) for i, model in enumerate(best[1])]
-        report['candidate_transitions'] = transitions
-        return finish([], [], 'CONTINUOUS_TRANSITION_NOT_EXCLUDED')
+        report['candidate_coverage'] = 'ALL_RETAINED_EVENTS_WITH_UNRESOLVED_TRANSITIONS'
+        return finish([], [], 'CONTINUOUS_TRANSITION_NOT_EXCLUDED', best[1], transitions)
     return finish(best[1], transitions, 'PIECEWISE_STABLE_CLOCKS_REQUIRE_EDIT_REFINEMENT')

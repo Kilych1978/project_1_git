@@ -207,7 +207,7 @@ def _mask(times, centers, half):
     return np.any(abs(times[:, None] - np.asarray(centers)[None, :]) <= half, axis=1)
 
 
-def _features(pcm, sr, centers, half, layout):
+def _features(pcm, sr, centers, half, layout, frozen_normalization=None):
     pcm = _normalized_samples(pcm)
     _, physical, _ = _view_definitions(pcm.shape[1], layout)
     if sr != _SAMPLE_RATE:
@@ -220,8 +220,12 @@ def _features(pcm, sr, centers, half, layout):
     del z
     train = _mask(times, centers, half)
     trainmag = mag[train]
-    floor = np.maximum(np.quantile(trainmag, .50, axis=0), np.max(trainmag, axis=0) * .002)
-    floor = np.maximum(floor, 1.e-8)
+    if frozen_normalization is None:
+        floor = np.maximum(np.quantile(trainmag, .50, axis=0), np.max(trainmag, axis=0) * .002)
+        floor = np.maximum(floor, 1.e-8)
+    else:
+        frozen_normalization = _validate_normalization(frozen_normalization, physical, half, mag.shape[2])
+        floor = np.asarray(frozen_normalization['spectral_floor'], dtype=np.float64)
     logmag = np.log1p(mag / floor[None, :, :])
     del mag
     flux = np.zeros_like(logmag)
@@ -232,8 +236,12 @@ def _features(pcm, sr, centers, half, layout):
     del flux
     band = convolve1d(band, np.array([1, 2, 3, 4, 5, 4, 3, 2, 1]) / 25,
                       axis=0, mode='constant')
-    scale = np.maximum(np.sqrt(np.mean(band[train] ** 2, axis=0)), .01)
+    scale = (np.maximum(np.sqrt(np.mean(band[train] ** 2, axis=0)), .01)
+             if frozen_normalization is None else
+             np.asarray(frozen_normalization['flux_rms_scale'], dtype=np.float64))
     band /= scale[None, :, :]
+    if frozen_normalization is not None:
+        return times, band, list(frozen_normalization['kept_channels']), physical, dict(frozen_normalization)
     raw_train = _mask(np.arange(len(pcm)) / _SAMPLE_RATE, centers, half)
     active = np.sqrt(np.mean(np.asarray(pcm, dtype=np.float64)[raw_train] ** 2, axis=0))
     kept, duplicates = [], {}
@@ -252,6 +260,52 @@ def _features(pcm, sr, centers, half, layout):
                          physical_channels=physical, kept_channels=kept,
                          duplicate_channels=duplicates, training_core_halfwidth_sec=half)
     return times, band, kept, physical, normalization
+
+
+def _validate_normalization(value, physical, half, bins):
+    """Refuse changed channel geometry and reuse only explicit BEFORE scales."""
+    if not isinstance(value, Mapping):
+        raise ValueError('Frozen onset normalization must be a mapping.')
+    if list(value.get('physical_channels', ())) != list(physical):
+        raise ValueError('Frozen onset normalization physical labels do not match PCM.')
+    for name, shape in (('spectral_floor', (len(physical), bins)),
+                        ('flux_rms_scale', (len(physical), len(_BANDS)))):
+        try:
+            array = np.asarray(value[name], dtype=np.float64)
+        except (KeyError, TypeError, ValueError):
+            raise ValueError('Frozen onset normalization arrays are invalid.') from None
+        if array.shape != shape or not np.isfinite(array).all() or np.any(array <= 0):
+            raise ValueError('Frozen onset normalization arrays have invalid shape or scale.')
+    kept = value.get('kept_channels')
+    if (not isinstance(kept, (list, tuple))
+            or any(type(c) is not int or not 0 <= c < len(physical) for c in kept)
+            or len(set(kept)) != len(kept)):
+        raise ValueError('Frozen onset active channels are invalid.')
+    duplicates = value.get('duplicate_channels')
+    if (not isinstance(duplicates, Mapping)
+            or any(k not in physical or v not in [physical[c] for c in kept]
+                   or k == v or physical.index(k) in kept for k, v in duplicates.items())):
+        raise ValueError('Frozen onset duplicate-channel labels are invalid.')
+    if value.get('training_core_halfwidth_sec') != half:
+        raise ValueError('Frozen onset normalization training footprint does not match its role.')
+    return _plain(value)
+
+
+def _frozen_variant(selection, reference_views, target_views, ri, ti):
+    if not isinstance(selection, Mapping) or set(selection) != {'reference', 'target', 'bands'}:
+        raise ValueError('Frozen onset projection requires exact reference, target and bands fields.')
+    try:
+        r = reference_views.index(selection['reference'])
+        t = target_views.index(selection['target'])
+        bands = tuple(selection['bands'])
+        if any(type(b) is not int for b in bands):
+            raise ValueError
+        m = _MASKS.index(bands)
+    except (ValueError, TypeError):
+        raise ValueError('Frozen onset projection labels or band mask do not match PCM.') from None
+    if r not in ri or t not in ti:
+        raise ValueError('Frozen onset projection must use BEFORE active physical channels.')
+    return r, t, m
 
 
 def _sample(times, values, query):
@@ -335,7 +389,8 @@ def _window(rt, rf, tt, tf, variant, q, correction, rate,
 
 
 def measure_onset_clock(reference_pcm, target_pcm, sample_rate, source_center, reference_hint,
-                        *, reference_layout=None, target_layout=None, retain_evidence=False):
+                        *, reference_layout=None, target_layout=None, retain_evidence=False,
+                        frozen_projection=None, frozen_normalization=None):
     """Measure one local affine onset candidate with frozen disjoint HOLD.
 
     Integer/float PCM and mmap inputs are supported. Physical labels follow
@@ -344,7 +399,18 @@ def measure_onset_clock(reference_pcm, target_pcm, sample_rate, source_center, r
     fields via INSUFFICIENT_CONTEXT. Complete curves/surfaces are available via
     ``report.evidence`` when requested. Support is a research screening result;
     ``raw_clock_proven`` and ``render_authorized`` are always False.
+
+    Actual-output controls may supply BOTH ``frozen_projection`` (the BEFORE
+    ``selected_views``) and ``frozen_normalization`` (the BEFORE normalization).
+    Their physical labels, channel indices, mask and array shapes must match.
+    No output channel/band choice, spectral floor, flux scale or active-channel
+    estimation occurs; only the residual affine clock is fitted on TRAIN.
     """
+    if (frozen_projection is None) != (frozen_normalization is None):
+        raise ValueError('Frozen onset projection and normalization must be supplied together.')
+    if frozen_normalization is not None and (not isinstance(frozen_normalization, Mapping)
+                                            or set(frozen_normalization) != {'reference', 'target'}):
+        raise ValueError('Frozen onset normalization requires both original signal roles.')
     refpcm, tgtpcm = _pcm(reference_pcm, 'Reference'), _pcm(target_pcm, 'Target')
     rate_value = _number(sample_rate, 'PCM sample rate')
     if int(rate_value) != rate_value or rate_value <= 0:
@@ -404,14 +470,22 @@ def measure_onset_clock(reference_pcm, target_pcm, sample_rate, source_center, r
     _validate_bounded_pcm(tgtclip)
     reference_anchor, target_anchor = reference_hint - _PIVOT - reforigin, source_center - _PIVOT - tgtorigin
     rt, rf, ri, refviews, rnorm = _features(refclip, sr, np.asarray(_TRAIN) + reference_anchor,
-                                         _WIDTH / 2 * _RATE_BOUNDS[1] + _SEARCH, reference_layout)
+                                         _WIDTH / 2 * _RATE_BOUNDS[1] + _SEARCH, reference_layout,
+                                         None if frozen_normalization is None else frozen_normalization['reference'])
     tt, tf, ti, tgtviews, tnorm = _features(tgtclip, sr, np.asarray(_TRAIN) + target_anchor,
-                                         _WIDTH / 2, target_layout)
+                                         _WIDTH / 2, target_layout,
+                                         None if frozen_normalization is None else frozen_normalization['target'])
     base['normalization'] = dict(reference=rnorm, target=tnorm)
+    base['protocol']['projection_and_normalization_frozen_from_before'] = frozen_projection is not None
+    if frozen_projection is not None:
+        base['protocol']['learning'] = ('TRAIN only: residual rate and offset; physical channels, '
+                                        'band mask, spectral floor and flux scales frozen from BEFORE')
     if not ri or not ti:
         base.update(status='NO_ACTIVE_TRAIN_SIGNAL', reason='NO_ACTIVE_TRAIN_SIGNAL')
         return OnsetClockReport(base)
-    variants = [(r, t, m) for r in ri for t in ti for m in range(len(_MASKS))]
+    variants = ([(r, t, m) for r in ri for t in ti for m in range(len(_MASKS))]
+                if frozen_projection is None else
+                [_frozen_variant(frozen_projection, refviews, tgtviews, ri, ti)])
     train_local = _curves(rt, rf, tt, tf, variants, _TRAIN, reference_anchor, target_anchor, delays)
     train_windows = _score_models(train_local, pred[:, :, :4], valid, delays)
     train = train_windows.mean(axis=0)
